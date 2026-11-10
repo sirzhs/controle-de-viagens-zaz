@@ -10,6 +10,7 @@ async function request<T>(path = "", method = "GET", body?: unknown): Promise<T>
     options.body = JSON.stringify(body);
   }
   const response = await fetch(`/api/viagens${path}`, options);
+  if (response.status === 204) return undefined as T;
   const result = await response.json().catch(() => null);
   if (!response.ok) throw new Error(result?.erro ?? "Não foi possível acessar o banco de viagens.");
   return result as T;
@@ -29,6 +30,10 @@ export function createViagem(form: ViagemForm) {
 
 export function updateViagem(id: string, form: ViagemForm | Pick<ViagemRow, "status_viagem">) {
   return request<{ id: string }>(`/${encodeURIComponent(id)}`, "mc" in form ? "PUT" : "PATCH", form);
+}
+
+export function deleteViagem(id: string) {
+  return request<void>(`/${encodeURIComponent(id)}`, "DELETE");
 }
 
 export function viagemToForm(r: Viagem): ViagemForm {

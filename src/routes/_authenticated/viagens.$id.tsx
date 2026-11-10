@@ -1,12 +1,16 @@
 import { usePapel } from "@/lib/acesso-client";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ChevronLeft, Loader2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ChevronLeft, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ViagemFormView } from "@/components/ViagemFormView";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Button } from "@/components/ui/button";
-import { getViagem, updateViagem, viagemToForm } from "@/lib/viagens-api";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { deleteViagem, getViagem, updateViagem, viagemToForm } from "@/lib/viagens-api";
 
 export const Route = createFileRoute("/_authenticated/viagens/$id")({
   head: () => ({ meta: [{ title: "Editar viagem · Controle de Viagens" }, { name: "robots", content: "noindex" }] }),
@@ -19,6 +23,15 @@ function EditarViagem() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["viagens", id, admin], queryFn: () => getViagem(id) });
+  const exclusao = useMutation({
+    mutationFn: () => deleteViagem(id),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["viagens"], exact: true });
+      await navigate({ to: "/viagens", replace: true });
+      qc.removeQueries({ queryKey: ["viagens", id] });
+      toast.success("Viagem excluída.");
+    },
+  });
 
   const back = (
     <Link to="/viagens" className="mb-2 inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
@@ -46,6 +59,41 @@ function EditarViagem() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">MC <span className="font-mono">{q.data.mc}</span></h1>
         <StatusBadge value={q.data.status_viagem} />
+        {admin && (
+          <AlertDialog onOpenChange={(open) => { if (open) exclusao.reset(); }}>
+            <AlertDialogTrigger asChild>
+              <Button type="button" variant="destructive" className="ml-auto">
+                <Trash2 aria-hidden="true" /> Excluir viagem
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent onEscapeKeyDown={(event) => {
+              if (exclusao.isPending) event.preventDefault();
+            }}>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Excluir viagem?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  A viagem com MC {q.data.mc} será excluída permanentemente.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              {exclusao.isError && (
+                <p role="alert" className="text-sm text-destructive">{exclusao.error.message}</p>
+              )}
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={exclusao.isPending}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction
+                  className={buttonVariants({ variant: "destructive" })}
+                  disabled={exclusao.isPending}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    exclusao.mutate();
+                  }}
+                >
+                  {exclusao.isPending ? "Excluindo…" : "Confirmar exclusão"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
       </div>
       <ViagemFormView
         key={q.data.updated_at}

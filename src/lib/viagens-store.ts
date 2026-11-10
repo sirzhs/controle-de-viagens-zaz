@@ -50,12 +50,17 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
     }
 
     const method = request.method;
-    if ((method === "POST" && id) || (method !== "POST" && (!id || !["PUT", "PATCH"].includes(method)))) {
+    if ((method === "POST" && id) || (method !== "POST" && (!id || !["PUT", "PATCH", "DELETE"].includes(method)))) {
       return reply({ erro: "Operação indisponível." }, 405);
     }
     const origin = request.headers.get("Origin");
     if ((origin && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") {
       return reply({ erro: "Origem da operação inválida." }, 403);
+    }
+    if (method === "DELETE" && id) {
+      if (!admin) return reply({ erro: "Somente administradores podem excluir viagens." }, 403);
+      await db.run("DELETE FROM viagens WHERE owner_id = ? AND id = ?", owner, id);
+      return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
     }
     if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
       return reply({ erro: "Formato de envio inválido." }, 415);
