@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { acesso, AcessoContext } from "@/lib/acesso-client";
 import { formatCpf } from "@/lib/viagens";
-import type { Papel } from "@/lib/acesso";
 
 export const Route = createFileRoute("/_authenticated")({ component: Layout });
 
@@ -43,7 +42,7 @@ function Layout() {
           </Link>
           {role && (
             <div className="ml-auto flex items-center gap-2">
-              <span className="hidden text-xs sm:inline">{role === "admin" ? "Administração" : "Consulta"}</span>
+              <span className="hidden text-xs sm:inline">Administração</span>
               <Button type="button" variant="secondary" size="sm" disabled={pending}
                 onClick={() => changeSession(() => acesso("DELETE"))}>Sair</Button>
             </div>
@@ -55,61 +54,48 @@ function Layout() {
           {error || query.error?.message}
         </p>}
         {configured && <p role="status" className="mb-3 rounded-md border bg-card p-3 text-sm">
-          Senhas configuradas. Entre novamente com a senha nova. A etapa do ChatGPT ainda está ativa até a liberação final.
+          Senha configurada. Entre novamente com a senha nova.
         </p>}
         {query.isPending ? <p role="status">Verificando acesso…</p> : query.isError ?
           <Button type="button" variant="outline" onClick={() => query.refetch()}>Tentar novamente</Button> : role ?
           <AcessoContext.Provider value={role}>
             {query.data?.podeConfigurar && <ConfigurarAcesso busy={pending}
-              submit={(admin, consulta) => changeSession(() => acesso("POST", { admin, consulta }, true))} />}
+              submit={(admin) => changeSession(() => acesso("POST", { admin }, true))} />}
             <Outlet />
           </AcessoContext.Provider> :
-          <Entrar busy={pending} senhaConsulta={!!query.data?.senhaConsulta} submit={(cpf, senha, papel) => changeSession(() => acesso("POST", { cpf, senha, papel }))} />}
+          <Entrar busy={pending} submit={(cpf, senha) => changeSession(() => acesso("POST", { cpf, senha }))} />}
       </main>
     </div>
   );
 }
 
-function Entrar({ busy, submit, senhaConsulta }: {
+function Entrar({ busy, submit }: {
   busy: boolean;
-  senhaConsulta: boolean;
-  submit: (cpf: string, senha: string, papel: Papel) => Promise<void>;
+  submit: (cpf: string, senha: string) => Promise<void>;
 }) {
-  const [papel, setPapel] = useState<Papel>("consulta");
   const [cpf, setCpf] = useState("");
   const [senha, setSenha] = useState("");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await submit(cpf, senha, papel);
+    await submit(cpf, senha);
     setSenha("");
   }
 
   return (
     <form onSubmit={onSubmit} className="mx-auto mt-10 max-w-sm space-y-4 rounded-lg border bg-card p-6">
       <h1 className="text-xl font-semibold">Entrar no Controle de Viagens</h1>
-      <p className="text-sm text-muted-foreground">Use Consulta para acompanhar viagens ou Administração para cadastrar e editar.</p>
-      <div>
-        <label htmlFor="papel" className="text-sm font-medium">Tipo de acesso</label>
-        <select id="papel" className="mt-1 h-10 w-full rounded-md border bg-background px-3"
-          value={papel} onChange={(event) => {
-            setPapel(event.target.value === "admin" ? "admin" : "consulta");
-            setSenha("");
-          }}>
-          <option value="consulta">Consulta</option>
-          <option value="admin">Administração</option>
-        </select>
-      </div>
+      <p className="text-sm text-muted-foreground">Acesso exclusivo para a administração.</p>
       <div>
         <label htmlFor="acesso-cpf" className="text-sm font-medium">CPF</label>
         <Input id="acesso-cpf" className="mt-1" autoComplete="username" inputMode="numeric" required
           value={cpf} onChange={(event) => setCpf(formatCpf(event.target.value))} placeholder="000.000.000-00" />
       </div>
-      {(papel === "admin" || senhaConsulta) && <div>
-        <label htmlFor="acesso-senha" className="text-sm font-medium">{papel === "admin" ? "Senha do administrador" : "Senha de consulta"}</label>
+      <div>
+        <label htmlFor="acesso-senha" className="text-sm font-medium">Senha do administrador</label>
         <Input id="acesso-senha" className="mt-1" type="password" autoComplete="current-password" required
           maxLength={128} value={senha} onChange={(event) => setSenha(event.target.value)} />
-      </div>}
+      </div>
       <Button type="submit" className="w-full" disabled={busy}>{busy ? "Entrando…" : "Entrar"}</Button>
     </form>
   );
@@ -118,32 +104,27 @@ function Entrar({ busy, submit, senhaConsulta }: {
 
 function ConfigurarAcesso({ busy, submit }: {
   busy: boolean;
-  submit: (admin: string, consulta: string) => Promise<void>;
+  submit: (admin: string) => Promise<void>;
 }) {
   const [admin, setAdmin] = useState("");
-  const [consulta, setConsulta] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const [confirmationConsulta, setConfirmationConsulta] = useState("");
   const [show, setShow] = useState(false);
-  const different = admin !== consulta;
-  const confirmed = admin === confirmation && consulta === confirmationConsulta;
+  const confirmed = admin === confirmation;
 
   return (
     <details className="mb-5 rounded-lg border bg-card p-4">
       <summary className="cursor-pointer font-semibold">Configurar acesso direto</summary>
       <form className="mt-3 space-y-3" onSubmit={(event) => {
         event.preventDefault();
-        if (confirmed && different) void submit(admin, consulta);
+        if (confirmed) void submit(admin);
       }}>
         <p className="text-sm text-muted-foreground">
-          Crie duas senhas diferentes. Cada uma deve ter pelo menos 14 caracteres, letras e números ou símbolos.
+          A senha deve ter pelo menos 14 caracteres, com letras e números ou símbolos.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           {[
             { id: "nova-admin", label: "Nova senha de administração", value: admin, set: setAdmin },
             { id: "confirma-admin", label: "Confirme a senha de administração", value: confirmation, set: setConfirmation },
-            { id: "nova-consulta", label: "Nova senha de consulta", value: consulta, set: setConsulta },
-            { id: "confirma-consulta", label: "Confirme a senha de consulta", value: confirmationConsulta, set: setConfirmationConsulta },
           ].map((field) => <div key={field.id}>
             <label htmlFor={field.id} className="text-sm font-medium">{field.label}</label>
             <Input id={field.id} type={show ? "text" : "password"} value={field.value}
@@ -152,10 +133,10 @@ function ConfigurarAcesso({ busy, submit }: {
           </div>)}
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={show} onChange={(event) => setShow(event.target.checked)} /> Mostrar senhas
+          <input type="checkbox" checked={show} onChange={(event) => setShow(event.target.checked)} /> Mostrar senha
         </label>
-        <Button type="submit" disabled={busy || !confirmed || !different}>
-          {busy ? "Salvando…" : "Salvar senhas"}
+        <Button type="submit" disabled={busy || !confirmed}>
+          {busy ? "Salvando…" : "Salvar senha"}
         </Button>
       </form>
     </details>

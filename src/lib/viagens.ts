@@ -91,7 +91,7 @@ const optText = (max: number) =>
 export const viagemSchema = z
   .object({
     data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data"),
-    tipo_mc: z.enum(TIPOS_MC, { errorMap: () => ({ message: "Selecione o tipo MC" }) }),
+    tipo_mc: z.enum(TIPOS_MC, { error: "Selecione o tipo MC" }),
     mc: z.string().trim().min(1, "Informe o MC").max(50, "Máximo de 50 caracteres"),
     mdf: optText(50),
     placa_cavalo: z.string().trim().optional().or(z.literal("")),
@@ -102,10 +102,10 @@ export const viagemSchema = z
     contrato: optText(100),
     ciot: optText(50),
     status_ciot: z.enum(STATUS_CIOT),
-    modal: z.enum(MODAIS, { errorMap: () => ({ message: "Selecione o modal" }) }),
-    via_uf: z.enum(UFS, { errorMap: () => ({ message: "Selecione a UF inicial (Via)" }) }),
-    trecho: z.array(z.enum(UFS)),
-    status_viagem: z.enum(STATUS_VIAGEM, { errorMap: () => ({ message: "Selecione o status" }) }),
+    modal: z.enum(MODAIS, { error: "Selecione o modal" }),
+    via_uf: z.enum(UFS, { error: "Selecione a UF inicial (Via)" }),
+    trecho: z.array(z.enum(UFS)).max(UFS.length - 1, "Selecione até 26 UFs no trecho"),
+    status_viagem: z.enum(STATUS_VIAGEM, { error: "Selecione o status" }),
     balsa_empurrador: optText(150),
     capitao_nome: optText(150),
     porto: optText(150),

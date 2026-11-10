@@ -1,6 +1,6 @@
 # Controle de Viagens ZAZ
 
-Versão para Cloudflare Workers e D1. O acesso usa CPF e senha do sistema. Os perfis de Administração e Consulta têm senhas diferentes. O projeto inclui cadastro, edição, mapa, filtros e exportação em PDF e Excel.
+Versão para Cloudflare Workers e D1. A administração usa CPF e senha do sistema. A consulta de uma viagem é feita pelo link compartilhado pela administração. O projeto inclui cadastro, edição, mapa, filtros e exportação em PDF e Excel.
 
 ## Publicar na conta Cloudflare
 
@@ -24,10 +24,9 @@ Configure os segredos pelos prompts abaixo. Se o Wrangler perguntar se deve cria
 ```sh
 npx wrangler secret put ADMIN_CPF
 npx wrangler secret put ADMIN_PASSWORD
-npx wrangler secret put CONSULTA_PASSWORD
 ```
 
-Use duas senhas diferentes, com 14 a 128 caracteres e uma combinação de letras e números ou símbolos. O CPF configurado no primeiro comando pode entrar em ambos os perfis, com a senha correspondente. Se precisar habilitar outros CPFs apenas para Consulta, configure também `CONSULTA_CPFS` como segredo, com a lista separada por vírgulas.
+Use uma senha de administração com 14 a 128 caracteres, com letras e números ou símbolos.
 
 ```sh
 npx wrangler deploy
@@ -37,6 +36,6 @@ Abra o endereço exibido pelo Wrangler. O endereço inicial segue o formato `htt
 
 ## Validação
 
-Abra o endereço em uma janela privativa. Entre como Administrador, crie uma viagem fictícia, recarregue e confirme que ela aparece no painel. Teste os botões de PDF e Excel. Em seguida saia e entre no perfil Consulta. Confira que esse perfil só pode visualizar e exportar.
+Abra o endereço em uma janela privativa. Entre como Administrador, crie uma viagem fictícia, recarregue e confirme que ela aparece no painel. Teste os botões de PDF e Excel. Gere um link de compartilhamento e abra-o em uma janela sem sessão para confirmar que exibe apenas os dados da viagem escolhida. Revogue o link e verifique se a consulta fica indisponível.
 
 O D1 criado acima começa vazio. Registros de uma instalação anterior devem ser migrados separadamente para esse D1, vinculados ao escopo `controle-de-viagens-zaz`. O pacote contém o esquema e o código, sem dados de viagens, senhas ou sessões da instalação anterior.

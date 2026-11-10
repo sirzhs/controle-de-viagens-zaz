@@ -1,3 +1,4 @@
+import { isForeignRequest, readJson } from "./request-security.ts";
 import { gerenciarCompartilhamento } from "./compartilhamentos.ts";
 import { STATUS_VIAGEM, maskCpfForList, toRow, viagemSchema } from "./viagens.ts";
 
@@ -29,8 +30,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
   const id = route[1];
 
   const method = request.method;
-  const origin = request.headers.get("Origin");
-  if (method !== "GET" && ((origin && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site")) {
+  if (method !== "GET" && isForeignRequest(request)) {
     return reply({ erro: "Origem da operação inválida." }, 403);
   }
 
@@ -68,21 +68,16 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       await db.run("DELETE FROM viagens WHERE owner_id = ? AND id = ?", owner, id);
       return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
     }
-    if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
-      return reply({ erro: "Formato de envio inválido." }, 415);
+    const payload = await readJson(request, 16_384);
+    if (!payload.ok) {
+      const erro = payload.status === 413 ? "Cadastro excede o tamanho permitido." : "Formato de envio inválido.";
+      return reply({ erro }, payload.status);
     }
-    const body = await request.text();
-    if (body.length > 16_384) return reply({ erro: "Cadastro excede o tamanho permitido." }, 413);
-    let input;
-    try {
-      input = JSON.parse(body);
-    } catch {
-      return reply({ erro: "Formato de envio inválido." }, 400);
-    }
+    const input = payload.data;
     const now = new Date().toISOString();
     if (method === "PATCH" && id) {
-      const status = input?.status_viagem;
-      if (!STATUS_VIAGEM.includes(status)) return reply({ erro: "Status de viagem inválido." }, 400);
+      const status = (input as { status_viagem?: (typeof STATUS_VIAGEM)[number] } | null)?.status_viagem;
+      if (!status || !STATUS_VIAGEM.includes(status)) return reply({ erro: "Status de viagem inválido." }, 400);
       const changes = await db.run(
         "UPDATE viagens SET registro = json_set(registro, '$.status_viagem', ?), updated_at = ? WHERE owner_id = ? AND id = ?",
         status, now, owner, id,
