@@ -22,12 +22,12 @@ const windowMs = 15 * 60 * 1000;
 const ttl = { consulta: 8 * 60 * 60, admin: 30 * 60 };
 const cpfDigits = (value: string) => value.replace(/\D/g, "");
 
-async function digest(value: string) {
+export async function digest(value: string) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return hex(new Uint8Array(hash));
 }
 
-function hex(bytes: Uint8Array) {
+export function hex(bytes: Uint8Array) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 

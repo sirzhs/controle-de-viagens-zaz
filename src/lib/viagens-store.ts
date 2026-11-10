@@ -1,3 +1,4 @@
+import { gerenciarCompartilhamento } from "./compartilhamentos.ts";
 import { STATUS_VIAGEM, maskCpfForList, toRow, viagemSchema } from "./viagens.ts";
 
 export type ViagemRow = ReturnType<typeof toRow>;
@@ -23,12 +24,22 @@ function reply(data: unknown, status = 200) {
 export async function viagensApi(request: Request, db: ViagensDb, owner: string | null, admin: boolean) {
   if (!owner) return reply({ erro: "Acesso restrito." }, 401);
   const url = new URL(request.url);
-  const route = /^\/api\/viagens(?:\/([a-f0-9-]{36}))?$/.exec(url.pathname);
+  const route = /^\/api\/viagens(?:\/([a-f0-9-]{36})(\/compartilhamento)?)?$/.exec(url.pathname);
   if (!route) return reply({ erro: "Endereço inválido." }, 404);
   const id = route[1];
 
+  const method = request.method;
+  const origin = request.headers.get("Origin");
+  if (method !== "GET" && ((origin && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site")) {
+    return reply({ erro: "Origem da operação inválida." }, 403);
+  }
+
   try {
-    if (request.method === "GET") {
+    if (id && route[2]) {
+      if (!admin) return reply({ erro: "Somente administradores podem compartilhar viagens." }, 403);
+      return await gerenciarCompartilhamento(request, db, owner, id);
+    }
+    if (method === "GET") {
       if (id) {
         const [trip] = await db.all<Stored>(
           `SELECT ${columns} FROM viagens WHERE owner_id = ? AND id = ?`, owner, id,
@@ -49,13 +60,8 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       }));
     }
 
-    const method = request.method;
     if ((method === "POST" && id) || (method !== "POST" && (!id || !["PUT", "PATCH", "DELETE"].includes(method)))) {
       return reply({ erro: "Operação indisponível." }, 405);
-    }
-    const origin = request.headers.get("Origin");
-    if ((origin && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") {
-      return reply({ erro: "Origem da operação inválida." }, 403);
     }
     if (method === "DELETE" && id) {
       if (!admin) return reply({ erro: "Somente administradores podem excluir viagens." }, 403);

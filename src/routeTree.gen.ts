@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as CompartilharRouteImport } from './routes/compartilhar'
 import { Route as AuthenticatedViagensIndexRouteImport } from './routes/_authenticated/viagens.index'
 import { Route as AuthenticatedViagensIdRouteImport } from './routes/_authenticated/viagens.$id'
 import { Route as AuthenticatedViagensNovaRouteImport } from './routes/_authenticated/viagens.nova'
@@ -22,6 +23,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompartilharRoute = CompartilharRouteImport.update({
+  id: '/compartilhar',
+  path: '/compartilhar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedViagensIndexRoute =
@@ -44,12 +50,14 @@ const AuthenticatedViagensNovaRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/compartilhar': typeof CompartilharRoute
   '/viagens/$id': typeof AuthenticatedViagensIdRoute
   '/viagens/nova': typeof AuthenticatedViagensNovaRoute
   '/viagens/': typeof AuthenticatedViagensIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/compartilhar': typeof CompartilharRoute
   '/viagens/$id': typeof AuthenticatedViagensIdRoute
   '/viagens/nova': typeof AuthenticatedViagensNovaRoute
   '/viagens': typeof AuthenticatedViagensIndexRoute
@@ -58,19 +66,22 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/compartilhar': typeof CompartilharRoute
   '/_authenticated/viagens/$id': typeof AuthenticatedViagensIdRoute
   '/_authenticated/viagens/nova': typeof AuthenticatedViagensNovaRoute
   '/_authenticated/viagens/': typeof AuthenticatedViagensIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/viagens/$id' | '/viagens/nova' | '/viagens/'
+  fullPaths:
+    '/' | '/compartilhar' | '/viagens/$id' | '/viagens/nova' | '/viagens/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/viagens/$id' | '/viagens/nova' | '/viagens'
+  to: '/' | '/compartilhar' | '/viagens/$id' | '/viagens/nova' | '/viagens'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/compartilhar'
     | '/_authenticated/viagens/$id'
     | '/_authenticated/viagens/nova'
     | '/_authenticated/viagens/'
@@ -79,6 +90,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  CompartilharRoute: typeof CompartilharRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -95,6 +107,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compartilhar': {
+      id: '/compartilhar'
+      path: '/compartilhar'
+      fullPath: '/compartilhar'
+      preLoaderRoute: typeof CompartilharRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/viagens/': {
@@ -139,6 +158,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  CompartilharRoute: CompartilharRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

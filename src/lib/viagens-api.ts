@@ -1,3 +1,4 @@
+import type { Compartilhamento, ViagemCompartilhada } from "./compartilhamentos";
 import { emptyViagem, formatCpf, type UF, type ViagemForm } from "./viagens";
 import type { Viagem, ViagemRow } from "./viagens-store";
 
@@ -61,4 +62,28 @@ export function viagemToForm(r: Viagem): ViagemForm {
     porto: r.porto ?? "",
     base: r.base ?? "",
   };
+}
+
+export function getCompartilhamento(id: string) {
+  return request<Compartilhamento | null>(`/${encodeURIComponent(id)}/compartilhamento`);
+}
+
+export function criarCompartilhamento(id: string) {
+  return request<Compartilhamento & { token: string }>(`/${encodeURIComponent(id)}/compartilhamento`, "POST");
+}
+
+export function revogarCompartilhamento(id: string) {
+  return request<void>(`/${encodeURIComponent(id)}/compartilhamento`, "DELETE");
+}
+
+export async function getViagemCompartilhada(token: string, signal: AbortSignal): Promise<ViagemCompartilhada | null> {
+  const response = await fetch("/api/compartilhamento", {
+    cache: "no-store",
+    credentials: "omit",
+    headers: { "X-Viagem-Token": token },
+    signal,
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Não foi possível consultar a viagem.");
+  return response.json();
 }

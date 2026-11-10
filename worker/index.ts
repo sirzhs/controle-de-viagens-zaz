@@ -1,5 +1,6 @@
 import { withAcesso, type Credenciais } from "../src/lib/acesso.ts";
 import { viagensApi, type ViagensDb } from "../src/lib/viagens-store.ts";
+import { consultaCompartilhadaPath, consultarCompartilhamento } from "../src/lib/compartilhamentos.ts";
 import assets from "./assets.generated.json";
 
 interface D1Statement {
@@ -26,6 +27,7 @@ export default {
           return (await env.DB.prepare(sql).bind(...values).run()).meta.changes;
         },
       };
+      if (pathname === consultaCompartilhadaPath) return consultarCompartilhamento(request, db, owner);
       return withAcesso(request, db, owner, env,
         (role) => viagensApi(request, db, owner, role === "admin"), null, false, true);
     }
@@ -38,6 +40,7 @@ export default {
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Robots-Tag": "noindex",
+        "Referrer-Policy": "no-referrer",
       },
     });
   },

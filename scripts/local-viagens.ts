@@ -2,6 +2,7 @@ import { getAcessoDireto, withAcesso } from "../src/lib/acesso.ts";
 import { mkdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import type { Plugin, Connect } from "vite";
+import { consultaCompartilhadaPath, consultarCompartilhamento } from "../src/lib/compartilhamentos.ts";
 import { viagensApi, type ViagensDb } from "../src/lib/viagens-store.ts";
 
 export function localViagens(): Plugin {
@@ -11,6 +12,7 @@ export function localViagens(): Plugin {
     sqlite.exec(readFileSync(new URL("../drizzle/0000_viagens.sql", import.meta.url), "utf8"));
     sqlite.exec(readFileSync(new URL("../drizzle/0001_login.sql", import.meta.url), "utf8"));
     sqlite.exec(readFileSync(new URL("../drizzle/0002_acesso_direto.sql", import.meta.url), "utf8"));
+    sqlite.exec(readFileSync(new URL("../drizzle/0003_compartilhamentos.sql", import.meta.url), "utf8"));
     const db: ViagensDb = {
       async all<T>(sql: string, ...values: string[]) {
         return sqlite.prepare(sql).all(...values) as T[];
@@ -41,9 +43,14 @@ export function localViagens(): Plugin {
         headers,
         ...(size ? { body: Buffer.concat(chunks) } : {}),
       });
-      const direct = await getAcessoDireto(db);
-      const response = await withAcesso(request, db, direct ? "local:direto" : "local", process.env,
-        (role) => viagensApi(request, db, "local", role === "admin"), direct, !direct);
+      let response;
+      if (new URL(request.url).pathname === consultaCompartilhadaPath) {
+        response = await consultarCompartilhamento(request, db, "local");
+      } else {
+        const direct = await getAcessoDireto(db);
+        response = await withAcesso(request, db, direct ? "local:direto" : "local", process.env,
+          (role) => viagensApi(request, db, "local", role === "admin"), direct, !direct);
+      }
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(await response.text());
     });

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronLeft, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ViagemFormView } from "@/components/ViagemFormView";
+import { CompartilharViagem } from "@/components/CompartilharViagem";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -59,10 +60,11 @@ function EditarViagem() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">MC <span className="font-mono">{q.data.mc}</span></h1>
         <StatusBadge value={q.data.status_viagem} />
+        {admin && <CompartilharViagem key={id} id={id} />}
         {admin && (
           <AlertDialog onOpenChange={(open) => { if (open) exclusao.reset(); }}>
             <AlertDialogTrigger asChild>
-              <Button type="button" variant="destructive" className="ml-auto">
+              <Button type="button" variant="destructive">
                 <Trash2 aria-hidden="true" /> Excluir viagem
               </Button>
             </AlertDialogTrigger>
