@@ -6,7 +6,7 @@ export const UFS = [
 ] as const;
 export type UF = (typeof UFS)[number];
 
-export const TIPOS_MC = ["Coleta", "Viagem"] as const;
+export const TIPOS_MC = ["Coleta", "Viagem", "Entrega"] as const;
 export const TIPOS_MOTORISTA = ["Terceiro", "Da casa"] as const;
 export const STATUS_CIOT = ["Pendente", "Emitido", "Cancelado", "Não se aplica"] as const;
 export const MODAIS = ["Rodoviário", "Aquaviário", "Aéreo"] as const;
