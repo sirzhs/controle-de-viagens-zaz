@@ -1,0 +1,104 @@
+import { STATUS_VIAGEM, maskCpfForList, toRow, viagemSchema } from "./viagens.ts";
+
+export type ViagemRow = ReturnType<typeof toRow>;
+export type Viagem = ViagemRow & { id: string; created_at: string; updated_at: string };
+type Bind = string;
+
+export interface ViagensDb {
+  all<T>(sql: string, ...values: Bind[]): Promise<T[]>;
+  run(sql: string, ...values: Bind[]): Promise<number>;
+}
+
+type Stored = { id: string; registro: string; created_at: string; updated_at: string };
+const columns = "id, registro, created_at, updated_at";
+
+function unpack({ registro, ...metadata }: Stored): Viagem {
+  return { ...JSON.parse(registro), ...metadata };
+}
+
+function reply(data: unknown, status = 200) {
+  return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+export async function viagensApi(request: Request, db: ViagensDb, owner: string | null, admin: boolean) {
+  if (!owner) return reply({ erro: "Acesso restrito." }, 401);
+  const url = new URL(request.url);
+  const route = /^\/api\/viagens(?:\/([a-f0-9-]{36}))?$/.exec(url.pathname);
+  if (!route) return reply({ erro: "Endereço inválido." }, 404);
+  const id = route[1];
+
+  try {
+    if (request.method === "GET") {
+      if (id) {
+        const [trip] = await db.all<Stored>(
+          `SELECT ${columns} FROM viagens WHERE owner_id = ? AND id = ?`, owner, id,
+        );
+        if (!trip) return reply(null);
+        const record = unpack(trip);
+        if (!admin && record.motorista_cpf) record.motorista_cpf = maskCpfForList(record.motorista_cpf);
+        return reply(record);
+      }
+      const rows = await db.all<Stored>(
+        `SELECT ${columns} FROM viagens WHERE owner_id = ? ORDER BY data DESC, created_at DESC`, owner,
+      );
+      return reply(rows.map((row) => {
+        const trip = unpack(row);
+        // Keep only the digits that the list is intended to display.
+        if (trip.motorista_cpf) trip.motorista_cpf = maskCpfForList(trip.motorista_cpf);
+        return trip;
+      }));
+    }
+
+    const method = request.method;
+    if ((method === "POST" && id) || (method !== "POST" && (!id || !["PUT", "PATCH"].includes(method)))) {
+      return reply({ erro: "Operação indisponível." }, 405);
+    }
+    const origin = request.headers.get("Origin");
+    if ((origin && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") {
+      return reply({ erro: "Origem da operação inválida." }, 403);
+    }
+    if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
+      return reply({ erro: "Formato de envio inválido." }, 415);
+    }
+    const body = await request.text();
+    if (body.length > 16_384) return reply({ erro: "Cadastro excede o tamanho permitido." }, 413);
+    let input;
+    try {
+      input = JSON.parse(body);
+    } catch {
+      return reply({ erro: "Formato de envio inválido." }, 400);
+    }
+    const now = new Date().toISOString();
+    if (method === "PATCH" && id) {
+      const status = input?.status_viagem;
+      if (!STATUS_VIAGEM.includes(status)) return reply({ erro: "Status de viagem inválido." }, 400);
+      const changes = await db.run(
+        "UPDATE viagens SET registro = json_set(registro, '$.status_viagem', ?), updated_at = ? WHERE owner_id = ? AND id = ?",
+        status, now, owner, id,
+      );
+      return changes ? reply({ id }) : reply({ erro: "Viagem não encontrada." }, 404);
+    }
+
+    const checked = viagemSchema.safeParse(input);
+    if (!checked.success) {
+      return reply({ erro: checked.error.issues[0]?.message ?? "Revise os campos do cadastro." }, 400);
+    }
+    const row = toRow(checked.data);
+    if (id) {
+      const changes = await db.run(
+        "UPDATE viagens SET data = ?, registro = ?, updated_at = ? WHERE owner_id = ? AND id = ?",
+        row.data, JSON.stringify(row), now, owner, id,
+      );
+      return changes ? reply({ id }) : reply({ erro: "Viagem não encontrada." }, 404);
+    }
+
+    const created = crypto.randomUUID();
+    await db.run(
+      "INSERT INTO viagens (id, owner_id, data, registro, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      created, owner, row.data, JSON.stringify(row), now, now,
+    );
+    return reply({ id: created }, 201);
+  } catch {
+    return reply({ erro: "Não foi possível acessar o banco de viagens. Tente novamente." }, 500);
+  }
+}

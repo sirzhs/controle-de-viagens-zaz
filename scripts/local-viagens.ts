@@ -1,0 +1,57 @@
+import { getAcessoDireto, withAcesso } from "../src/lib/acesso.ts";
+import { mkdirSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import type { Plugin, Connect } from "vite";
+import { viagensApi, type ViagensDb } from "../src/lib/viagens-store.ts";
+
+export function localViagens(): Plugin {
+  function attach(middlewares: Connect.Server) {
+    mkdirSync(".data", { recursive: true, mode: 0o700 });
+    const sqlite = new DatabaseSync(".data/viagens.sqlite");
+    sqlite.exec(readFileSync(new URL("../drizzle/0000_viagens.sql", import.meta.url), "utf8"));
+    sqlite.exec(readFileSync(new URL("../drizzle/0001_login.sql", import.meta.url), "utf8"));
+    sqlite.exec(readFileSync(new URL("../drizzle/0002_acesso_direto.sql", import.meta.url), "utf8"));
+    const db: ViagensDb = {
+      async all<T>(sql: string, ...values: string[]) {
+        return sqlite.prepare(sql).all(...values) as T[];
+      },
+      async run(sql, ...values) {
+        return Number(sqlite.prepare(sql).run(...values).changes);
+      },
+    };
+
+    middlewares.use(async (req, res, next) => {
+      if (!req.url?.startsWith("/api/")) return next();
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 65_536) {
+          res.writeHead(413, { "Content-Type": "application/json" });
+          return res.end(JSON.stringify({ erro: "Cadastro excede o tamanho permitido." }));
+        }
+        chunks.push(chunk);
+      }
+      const host = req.headers.host ?? "localhost";
+      const origin = req.headers.origin;
+      const scheme = origin?.startsWith("https:") ? "https:" : "http:";
+      const headers = new Headers(req.headers as Record<string, string>);
+      const request = new Request(`${scheme}//${host}${req.url}`, {
+        method: req.method ?? "GET",
+        headers,
+        ...(size ? { body: Buffer.concat(chunks) } : {}),
+      });
+      const direct = await getAcessoDireto(db);
+      const response = await withAcesso(request, db, direct ? "local:direto" : "local", process.env,
+        (role) => viagensApi(request, db, "local", role === "admin"), direct, !direct);
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      res.end(await response.text());
+    });
+  }
+
+  return {
+    name: "controle-viagens-local",
+    configureServer(server) { attach(server.middlewares); },
+    configurePreviewServer(server) { attach(server.middlewares); },
+  };
+}
