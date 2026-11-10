@@ -7,6 +7,10 @@ export const UFS = [
 export type UF = (typeof UFS)[number];
 
 export const TIPOS_MC = ["Coleta", "Viagem", "Entrega"] as const;
+
+export function rotuloTipoMc(tipo: (typeof TIPOS_MC)[number]) {
+  return tipo === "Coleta" ? "Coleta(Re-Despacho)" : tipo;
+}
 export const TIPOS_MOTORISTA = ["Terceiro", "Da casa"] as const;
 export const STATUS_CIOT = ["Pendente", "Emitido", "Cancelado", "Não se aplica"] as const;
 export const MODAIS = ["Rodoviário", "Aquaviário", "Aéreo"] as const;

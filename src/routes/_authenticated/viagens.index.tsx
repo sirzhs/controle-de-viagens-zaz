@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/StatusBadge";
 import { listViagens, updateViagem, type Viagem } from "@/lib/viagens-api";
-import { MODAIS, STATUS_VIAGEM, UFS, formatDateBR, formatPlaca } from "@/lib/viagens";
+import { MODAIS, STATUS_VIAGEM, UFS, formatDateBR, formatPlaca, rotuloTipoMc } from "@/lib/viagens";
 
 export const Route = createFileRoute("/_authenticated/viagens/")({
   head: () => ({ meta: [{ title: "Viagens · Controle de Viagens" }, { name: "robots", content: "noindex" }] }),
@@ -124,7 +124,7 @@ function Lista() {
             <li key={r.id} className="rounded-lg border bg-card p-3">
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <Link to="/viagens/$id" params={{ id: r.id }} className="min-w-0 flex-1">
-                  <p className="font-mono font-semibold text-primary">MC {r.mc} <span className="font-sans text-xs font-normal text-muted-foreground">· {r.tipo_mc} · {formatDateBR(r.data)}</span></p>
+                  <p className="font-mono font-semibold text-primary">MC {r.mc} <span className="font-sans text-xs font-normal text-muted-foreground">· {rotuloTipoMc(r.tipo_mc)} · {formatDateBR(r.data)}</span></p>
                   <p className="text-sm text-muted-foreground">MDF {r.mdf ?? "—"} · {formatPlaca(r.placa_cavalo)} / {formatPlaca(r.placa_carreta)}</p>
                   <p className="text-sm">{r.motorista_nome ?? "—"} <span className="font-mono text-xs text-muted-foreground">{r.motorista_cpf ?? "—"}</span></p>
                   <p className="font-mono text-xs text-muted-foreground">{r.modal} · {[r.via_uf, ...r.trecho].join(" → ")}{r.base ? ` · Base ${r.base}` : ""}</p>

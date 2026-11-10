@@ -1,5 +1,5 @@
 import type { Viagem } from "./viagens-api";
-import { formatDateBR, maskCpfForList, todayISO } from "./viagens.ts";
+import { formatDateBR, maskCpfForList, rotuloTipoMc, todayISO } from "./viagens.ts";
 
 function cpfMascarado(cpf: string | null) {
   return cpf?.includes("*") ? cpf : cpf ? maskCpfForList(cpf) : "";
@@ -22,7 +22,7 @@ export async function criarExcel(viagens: Viagem[]) {
   const sheet = workbook.addWorksheet("Viagens", { views: [{ state: "frozen", ySplit: 1 }] });
   sheet.columns = [
     { header: "Data", key: "data", width: 14, style: { numFmt: "dd/mm/yyyy" } },
-    { header: "Tipo MC", key: "tipo_mc", width: 14 },
+    { header: "Tipo MC", key: "tipo_mc", width: 23 },
     { header: "MC", key: "mc", width: 16 },
     { header: "MDF", key: "mdf", width: 20 },
     { header: "Placa do cavalo", key: "placa_cavalo", width: 18 },
@@ -46,6 +46,7 @@ export async function criarExcel(viagens: Viagem[]) {
     const date = new Date(`${viagem.data}T00:00:00Z`);
     sheet.addRow({
       ...viagem,
+      tipo_mc: rotuloTipoMc(viagem.tipo_mc),
       data: Number.isNaN(date.getTime()) ? viagem.data : date,
       motorista_cpf: cpfMascarado(viagem.motorista_cpf),
       trecho: viagem.trecho.join(" > "),
@@ -73,7 +74,7 @@ export async function criarPdf(viagens: Viagem[]) {
     margin: { top: 28, bottom: 13, left: 10, right: 10 },
     head: [["Viagem", "Placas", "Motorista", "Documentação", "Rota", "Status da viagem", "Trecho fluvial e base"]],
     body: viagens.map((v) => [
-      grupo(formatDateBR(v.data), v.tipo_mc, linha("MC", v.mc), linha("MDF", v.mdf)),
+      grupo(formatDateBR(v.data), rotuloTipoMc(v.tipo_mc), linha("MC", v.mc), linha("MDF", v.mdf)),
       grupo(linha("Cavalo", v.placa_cavalo), linha("Carreta", v.placa_carreta)),
       grupo(v.motorista_nome, cpfMascarado(v.motorista_cpf), v.motorista_tipo),
       grupo(linha("Contrato", v.contrato), linha("CIOT", v.ciot), v.status_ciot),

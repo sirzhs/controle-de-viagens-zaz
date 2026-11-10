@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TrechoPicker } from "@/components/TrechoPicker";
 import {
-  MODAIS, STATUS_CIOT, STATUS_VIAGEM, TIPOS_MC, TIPOS_MOTORISTA, formatCpf, viagemSchema,
+  MODAIS, STATUS_CIOT, STATUS_VIAGEM, TIPOS_MC, TIPOS_MOTORISTA, formatCpf, rotuloTipoMc, viagemSchema,
   type UF, type ViagemForm,
 } from "@/lib/viagens";
 import { z } from "zod";
@@ -91,7 +91,7 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
         <Field id="data" label="Data" required error={errors.data}>{txt("data", { type: "date" })}</Field>
         <Field id="tipo_mc" label="Tipo MC" required error={errors.tipo_mc}>
           <select id="tipo_mc" className={selectCls} value={v.tipo_mc} onChange={(e) => set("tipo_mc", e.target.value as never)}>
-            {TIPOS_MC.map((t) => <option key={t}>{t}</option>)}
+            {TIPOS_MC.map((t) => <option key={t} value={t}>{rotuloTipoMc(t)}</option>)}
           </select>
         </Field>
         <Field id="status_viagem" label="Status de viagem" required error={errors.status_viagem}>
