@@ -26,6 +26,14 @@ it("mostra espera, andamento, atraso e conclusão no prazo da rota", () => {
   rerender(<AndamentoViagem viagem={{ ...emViagem, prazo_dias: 1 }} agora={agora} />);
   expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "Atrasada · Dia 2 de 1");
 
+  rerender(<AndamentoViagem viagem={{ ...emViagem, status_viagem: "Aguardando" }} agora={agora} />);
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "Aguardando · Dia 2 de 5");
+  expect(screen.getByText("Aguardando").closest("div.rounded-xl")).toHaveClass("bg-amber-50");
+
+  rerender(<AndamentoViagem viagem={{ ...emViagem, status_viagem: "Aguardando", prazo_dias: 1 }} agora={agora} />);
+  expect(screen.getByText("Aguardando").closest("div.rounded-xl")).toHaveClass("bg-amber-50");
+  expect(screen.getByText("1 dia de atraso")).toBeVisible();
+
   rerender(<AndamentoViagem viagem={{ ...emViagem, modal: "Aéreo", status_viagem: "Finalizado", conclusao_em: "2026-11-11" }} agora={agora} />);
   expect(screen.getByRole("progressbar", { name: /Aéreo/ })).toHaveAttribute("aria-valuenow", "100");
 

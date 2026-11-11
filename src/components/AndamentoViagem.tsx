@@ -42,12 +42,14 @@ export function AndamentoViagem({
   compacto?: boolean;
 }) {
   const info = andamento(viagem, agora);
-  const estado = info.situacao === "no_prazo" || info.situacao === "sem_prazo" ? "em_viagem" : info.situacao;
+  const estado = viagem.status_viagem === "Aguardando" ? "aguardando"
+    : info.situacao === "no_prazo" || info.situacao === "sem_prazo" ? "em_viagem"
+    : info.situacao;
   const label = {
     finalizada: "Finalizada",
     atrasada: "Atrasada",
     em_viagem: viagem.status_viagem === "Trecho-fluvial" ? "Trecho-fluvial" : "Em viagem",
-    aguardando: "Aguardando início",
+    aguardando: info.inicio ? "Aguardando" : "Aguardando início",
   }[estado];
   const cores = coresDoProgresso[estado];
   const progresso = info.finalizada ? 100 : !info.inicio ? 0
@@ -75,7 +77,7 @@ export function AndamentoViagem({
         </span>}
       </div>
       {info.atraso > 0 ? (
-        <p className="font-medium">
+        <p className={cn("font-medium", estado === "aguardando" && "text-red-800 dark:text-red-300")}>
           {info.atraso} {info.atraso === 1 ? "dia" : "dias"} de atraso
           {info.finalizada ? " na conclusão" : ""}
         </p>
