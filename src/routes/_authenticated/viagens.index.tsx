@@ -2,13 +2,14 @@ import { usePapel, usePermissao } from "@/lib/acesso-client";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Clock3, FileSpreadsheet, FileText, Hourglass, Loader2, Plus, Route as RouteIcon, Search, SlidersHorizontal, Truck } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, Clock3, FileSpreadsheet, FileText, Hourglass, Loader2, Plus, Route as RouteIcon, Search, Ship, SlidersHorizontal, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AndamentoViagem, ModalBadge } from "@/components/AndamentoViagem";
 import { useAgora } from "@/hooks/use-agora";
 import { andamento } from "@/lib/acompanhamento";
+import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/StatusBadge";
 import { listViagens, updateViagem, type Viagem } from "@/lib/viagens-api";
 import { MODAIS, STATUS_VIAGEM, UFS, formatDateBR, formatPlaca, rotuloTipoMc } from "@/lib/viagens";
@@ -27,6 +28,13 @@ const situacoes = [
   { valor: "finalizada", nome: "Finalizadas", icone: CheckCircle2, cor: "bg-blue-100 text-blue-800" },
   { valor: "aguardando", nome: "Aguardando início", icone: Hourglass, cor: "bg-amber-100 text-amber-900" },
 ];
+
+const filtrosDeStatus = {
+  Aguardando: { Icon: Hourglass, cor: "bg-amber-300 text-amber-950 hover:bg-amber-400 aria-pressed:bg-amber-400" },
+  "Em viagem": { Icon: Truck, cor: "bg-emerald-700 text-white hover:bg-emerald-800 aria-pressed:bg-emerald-800" },
+  "Trecho-fluvial": { Icon: Ship, cor: "bg-cyan-700 text-white hover:bg-cyan-800 aria-pressed:bg-cyan-800" },
+  Finalizado: { Icon: CheckCircle2, cor: "bg-blue-700 text-white hover:bg-blue-800 aria-pressed:bg-blue-800" },
+};
 
 function Lista() {
   const agora = useAgora();
@@ -132,13 +140,18 @@ function Lista() {
           </div>}
         </div>
         <div aria-label="Status da viagem" role="group" className="flex flex-wrap gap-2">
-          {counts.map(([s, n]) => (
-            <button key={s} type="button" onClick={() => set("status", f.status === s ? "" : s)}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:bg-primary/5" aria-pressed={f.status === s}>
-              <StatusBadge value={s} />
-              <span className="text-xs font-semibold tabular-nums">{q.data ? n : "—"}</span>
-            </button>
-          ))}
+          {counts.map(([status, total]) => {
+            const { Icon, cor } = filtrosDeStatus[status];
+            return (
+              <button key={status} type="button" onClick={() => set("status", f.status === status ? "" : status)}
+                className={cn("inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-pressed:ring-2 aria-pressed:ring-slate-800 aria-pressed:ring-offset-2", cor)}
+                aria-pressed={f.status === status}>
+                <Icon className="size-4" aria-hidden="true" />
+                <span>{status}</span>
+                <span className="rounded-md bg-black/15 px-1.5 py-0.5 text-xs tabular-nums">{q.data ? total : "—"}</span>
+              </button>
+            );
+          })}
         </div>
         <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-7">
           <div className="relative sm:col-span-3 lg:col-span-2">
@@ -184,28 +197,67 @@ function Lista() {
         </div>
       ) : (
         <ul className="space-y-3">
-          {rows.map((r) => (
-            <li key={r.id} className={`rounded-xl border bg-card p-4 shadow-sm ${andamento(r, agora).situacao === "atrasada" ? "border-red-300" : andamento(r, agora).finalizada ? "border-blue-300" : r.inicio_em ? "border-emerald-300" : ""}`}>
-              <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-                <Link to="/viagens/$id" params={{ id: r.id }} className="group min-w-0 flex-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <div className="mb-2"><ModalBadge modal={r.modal} /></div>
-                  <p className="font-mono font-semibold text-primary group-hover:underline">MC {r.mc} <ArrowUpRight className="inline size-3.5 align-text-bottom" aria-hidden="true" /> <span className="font-sans text-xs font-normal text-muted-foreground">· {rotuloTipoMc(r.tipo_mc)} · {formatDateBR(r.data)}</span></p>
-                  <p className="text-sm text-muted-foreground">MDF {r.mdf ?? "—"} · {formatPlaca(r.placa_cavalo)} / {formatPlaca(r.placa_carreta)}</p>
-                  <p className="text-sm">{r.motorista_nome ?? "—"} <span className="font-mono text-xs text-muted-foreground">{r.motorista_cpf ?? "—"}</span></p>
-                  <p className="font-mono text-xs text-muted-foreground">{r.modal} · {[r.via_uf, ...r.trecho].join(" → ")}{r.base ? ` · Base ${r.base}` : ""}</p>
-                </Link>
-                <div className="flex items-center gap-2">
-                  <StatusBadge value={r.status_ciot} className="hidden sm:inline-flex" />
-                  {atualizarStatus && r.status_viagem !== "Finalizado" ? <select aria-label={`Status da viagem MC ${r.mc}`} className={sel} value={r.status_viagem} onChange={(e) => changeStatus(r, e.target.value as Viagem["status_viagem"])}>
-                    {STATUS_VIAGEM.map((s) => <option key={s}>{s}</option>)}
-                  </select> : <StatusBadge value={r.status_viagem} />}
-                </div>
-              </div>
-              <div className="mt-3"><AndamentoViagem viagem={r} agora={agora} compacto /></div>
-            </li>
+          {rows.map((viagem) => (
+            <CartaoViagem key={viagem.id} viagem={viagem} agora={agora} atualizarStatus={atualizarStatus} onStatus={changeStatus} />
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+function CartaoViagem({ viagem, agora, atualizarStatus, onStatus }: {
+  viagem: Viagem;
+  agora: Date;
+  atualizarStatus: boolean;
+  onStatus: (viagem: Viagem, status: Viagem["status_viagem"]) => Promise<void>;
+}) {
+  const r = viagem;
+  const rota = [r.via_uf, ...r.trecho].filter(Boolean).join(" → ");
+  const placas = [formatPlaca(r.placa_cavalo), formatPlaca(r.placa_carreta)].filter((placa) => placa !== "—").join(" / ");
+  return (
+    <li className="space-y-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <Link to="/viagens/$id" params={{ id: r.id }}
+            className="inline-flex max-w-full items-center gap-1.5 rounded text-lg font-semibold tracking-tight text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span className="break-all">MC {r.mc}</span><ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
+          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <ModalBadge modal={r.modal} />
+            <span className="text-sm text-muted-foreground">{rotuloTipoMc(r.tipo_mc)} · {formatDateBR(r.data)}</span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+            CIOT <StatusBadge value={r.status_ciot} />
+          </div>
+          {atualizarStatus && r.status_viagem !== "Finalizado" ? (
+            <select aria-label={`Status da viagem MC ${r.mc}`} className={sel} value={r.status_viagem}
+              onChange={(e) => onStatus(r, e.target.value as Viagem["status_viagem"])}>
+              {STATUS_VIAGEM.map((status) => <option key={status}>{status}</option>)}
+            </select>
+          ) : <StatusBadge value={r.status_viagem} />}
+        </div>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-3 text-sm sm:grid-cols-4">
+        <div className="col-span-2 min-w-0">
+          <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><RouteIcon className="size-3.5" aria-hidden="true" /> Rota</dt>
+          <dd className="mt-0.5 break-words font-semibold">{rota || "—"}</dd>
+          {r.base && <dd className="break-words text-xs text-muted-foreground">Base {r.base}</dd>}
+        </div>
+        <div className="min-w-0">
+          <dt className="text-xs font-medium text-muted-foreground">Motorista</dt>
+          <dd className="mt-0.5 break-words font-semibold">{r.motorista_nome ?? "—"}</dd>
+          {r.motorista_cpf && <dd className="break-words text-xs text-muted-foreground">{r.motorista_cpf}</dd>}
+        </div>
+        <div className="min-w-0">
+          <dt className="text-xs font-medium text-muted-foreground">MDF</dt>
+          <dd className="mt-0.5 break-words font-semibold">{r.mdf ?? "—"}</dd>
+          {placas && <dd className="break-words text-xs text-muted-foreground">Placas {placas}</dd>}
+        </div>
+      </dl>
+      <AndamentoViagem viagem={r} agora={agora} compacto />
+    </li>
   );
 }
