@@ -6,7 +6,9 @@ export type EventoViagem = {
   dia: string;
   registrado_em: string;
   status: (typeof STATUS_VIAGEM)[number];
-  tipo: "inicio" | "status" | "observacao" | "prazo" | "reabertura";
+  tipo: "inicio" | "status" | "observacao" | "prazo" | "reabertura" | "correcao_inicio";
+  inicio_anterior?: string;
+  inicio_corrigido?: string;
   observacao: string;
   prazo_dias: number | null;
 };
@@ -62,6 +64,6 @@ export function andamento(viagem: AndamentoViagem, now: Date | string = new Date
 }
 
 export function diaDaViagem(viagem: AndamentoViagem, dia: string) {
-  const events = (viagem.acompanhamento ?? []).filter((event) => event.dia <= dia);
+  const events = (viagem.acompanhamento ?? []).filter((event) => event.tipo !== "correcao_inicio" && event.dia <= dia);
   return events.at(-1)?.status ?? "Sem registro";
 }

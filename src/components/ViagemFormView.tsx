@@ -92,7 +92,12 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
     <form onSubmit={submit} noValidate className="space-y-4 pb-24">
       <fieldset disabled={readOnly} className="min-w-0 space-y-4">
       <Section title="Identificação">
-        <Field id="data" label="Data" required error={errors.data}>{txt("data", { type: "date" })}</Field>
+        <Field id="data" label="Data da saída" required error={errors.data}>
+          {txt("data", { type: "date" })}
+          {!somenteCadastro && <p className="mt-1 text-xs text-muted-foreground">
+            Se a viagem já saiu, informe a data real e selecione Em viagem ou Trecho-fluvial.
+          </p>}
+        </Field>
         <Field id="tipo_mc" label="Tipo MC" required error={errors.tipo_mc}>
           <select id="tipo_mc" className={selectCls} value={v.tipo_mc} onChange={(e) => set("tipo_mc", e.target.value as never)}>
             {TIPOS_MC.map((t) => <option key={t} value={t}>{rotuloTipoMc(t)}</option>)}

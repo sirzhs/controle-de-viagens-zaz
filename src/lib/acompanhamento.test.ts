@@ -2,7 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { andamento, dataValida, diaDaViagem } from "./acompanhamento";
 import { aplicarAcompanhamento, type RegistroAcompanhado } from "./acompanhamento-store";
 import { fusoDaOrigem, hojeNoFuso } from "./fusos";
@@ -147,7 +147,7 @@ describe("persistência do acompanhamento", () => {
         db,
         "test-owner",
         admin,
-        allowed ? ["visualizar", "atualizar_status"] : [],
+        allowed ? ["visualizar", "atualizar_status", "cadastrar"] : [],
       );
     try {
       for (const modal of ["Rodoviário", "Aquaviário", "Aéreo"] as const) {
@@ -222,7 +222,36 @@ describe("persistência do acompanhamento", () => {
       expect(
         list.every((row: Record<string, unknown>) => row["acompanhamento"] === undefined),
       ).toBe(true);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-11T03:30:00Z")); // Dia 10 em Manaus.
+      const form = {
+        ...emptyViagem(), data: "2026-11-08", mc: "RETROATIVA", via_uf: "AM",
+        status_viagem: "Em viagem", prazo_dias: 2,
+      };
+      expect((await call("", "POST", { ...form, data: "2026-11-11" }, false)).status).toBe(400);
+      const retroativa = await call("", "POST", form, false);
+      expect(retroativa.status).toBe(201);
+      const { id } = await retroativa.json();
+      const path = "/" + id;
+      const anterior = await (await call(path)).json();
+      expect(anterior).toMatchObject({
+        inicio_em: "2026-11-08", created_at: "2026-11-11T03:30:00.000Z",
+        acompanhamento: [{ tipo: "inicio", dia: "2026-11-08", registrado_em: "2026-11-11T03:30:00.000Z" }],
+      });
+      expect(andamento(anterior)).toMatchObject({ dias: 3, atraso: 1, situacao: "atrasada" });
+      const ajuste = { acao: "corrigir_inicio", data_inicio: "2026-11-07", observacao: "Conferido no embarque." };
+      expect((await call(path, "PATCH", ajuste, false)).status).toBe(403);
+      expect((await call(path, "PATCH", { ...ajuste, observacao: "" })).status).toBe(400);
+      expect((await call(path, "PATCH", ajuste)).status).toBe(200);
+      const corrigida = await (await call(path)).json();
+      expect(corrigida.created_at).toBe(anterior.created_at);
+      expect(corrigida.acompanhamento[0]).toEqual(anterior.acompanhamento[0]);
+      expect(corrigida.acompanhamento.at(-1)).toMatchObject({
+        tipo: "correcao_inicio", dia: "2026-11-10", inicio_anterior: "2026-11-08", inicio_corrigido: "2026-11-07",
+      });
+      expect(andamento(corrigida)).toMatchObject({ dias: 4, atraso: 2 });
     } finally {
+      vi.useRealTimers();
       sqlite.close();
     }
   });

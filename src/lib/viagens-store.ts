@@ -90,12 +90,13 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       return reply({ erro }, payload.status);
     }
     const input = payload.data;
-    const now = new Date().toISOString();
+    const instante = new Date();
+    const now = instante.toISOString();
     if (method === "PATCH" && id) {
       const checked = atualizacaoSchema.safeParse(input);
       if (!checked.success) return reply({ erro: checked.error.issues[0]?.message ?? "Revise a atualização." }, 400);
       const update = checked.data;
-      if (!admin && (update.acao === "prazo" || update.acao === "reabrir" || update.data_inicio !== undefined)) {
+      if (!admin && (update.acao === "prazo" || update.acao === "reabrir" || update.acao === "corrigir_inicio" || update.data_inicio !== undefined)) {
         return reply({ erro: "Somente a administração pode ajustar o prazo, a data de início ou reabrir uma viagem." }, 403);
       }
       const [current] = await db.all<Stored>(`SELECT ${columns} FROM viagens WHERE owner_id = ? AND id = ?`, owner, id);
@@ -168,7 +169,13 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
     let createdRecord: RegistroAcompanhado = { ...row, fuso_horario: row.fuso_horario || fusoViagem(row) };
     if (row.status_viagem !== "Aguardando") {
       createdRecord.status_viagem = "Aguardando";
-      createdRecord = aplicarAcompanhamento(createdRecord, { status_viagem: row.status_viagem }, admin);
+      try {
+        createdRecord = aplicarAcompanhamento(
+          createdRecord, { status_viagem: row.status_viagem }, admin, instante, row.data,
+        );
+      } catch (error) {
+        return reply({ erro: (error as Error).message }, 400);
+      }
     }
     const created = crypto.randomUUID();
     await db.run(

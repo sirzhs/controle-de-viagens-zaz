@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AndamentoViagem, ModalBadge } from "@/components/AndamentoViagem";
 import { usePermissao, usePapel } from "@/lib/acesso-client";
-import { andamento, diaDaViagem, diferencaDias, somarDias } from "@/lib/acompanhamento";
+import { andamento, dataValida, diaDaViagem, diferencaDias, somarDias, type EventoViagem } from "@/lib/acompanhamento";
 import { fusoViagem, hojeNoFuso } from "@/lib/fusos";
 import { formatDateBR, STATUS_VIAGEM } from "@/lib/viagens";
 import { atualizarAndamento, type AtualizacaoAndamento, type Viagem } from "@/lib/viagens-api";
@@ -20,7 +20,10 @@ export function AcompanhamentoViagem({ viagem, onSaved }: { viagem: Viagem; onSa
   const fuso = fusoViagem(viagem);
   const hoje = hojeNoFuso(fuso, agora);
   const info = andamento(viagem, agora);
+  const dataSugerida = dataValida(viagem.data) && viagem.data <= hoje ? viagem.data : hoje;
   const [inicio, setInicio] = useState("");
+  const [inicioCorrigido, setInicioCorrigido] = useState(viagem.inicio_em ?? "");
+  const [motivoCorrecao, setMotivoCorrecao] = useState("");
   const [prazo, setPrazo] = useState(String(viagem.prazo_dias ?? ""));
   const [status, setStatus] = useState(viagem.status_viagem);
   const [observacao, setObservacao] = useState("");
@@ -63,6 +66,28 @@ export function AcompanhamentoViagem({ viagem, onSaved }: { viagem: Viagem; onSa
       )
     : [];
 
+  const formatarRegistro = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: fuso });
+  const cadastro = new Date(viagem.created_at);
+  const atrasoNoCadastro = viagem.inicio_em
+    ? diferencaDias(viagem.inicio_em, hojeNoFuso(fuso, cadastro))
+    : 0;
+  const eventos = viagem.acompanhamento ?? [];
+  const complementares = eventos.filter((event) =>
+    event.tipo === "correcao_inicio" || !viagem.inicio_em ||
+    event.dia < viagem.inicio_em || (viagem.conclusao_em && event.dia > viagem.conclusao_em),
+  );
+
+  function textoEvento(event: EventoViagem) {
+    switch (event.tipo) {
+      case "prazo": return `Prazo ajustado para ${event.prazo_dias} dias.`;
+      case "inicio": return `Início lançado em ${formatarRegistro.format(new Date(event.registrado_em))}.`;
+      case "reabertura": return "Viagem reaberta.";
+      case "correcao_inicio":
+        return `Início corrigido de ${formatDateBR(event.inicio_anterior)} para ${formatDateBR(event.inicio_corrigido)} em ${formatarRegistro.format(new Date(event.registrado_em))}.`;
+      default: return event.status;
+    }
+  }
+
   return (
     <section className="mb-5 space-y-4 rounded-lg border bg-card p-4 sm:p-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -73,6 +98,36 @@ export function AcompanhamentoViagem({ viagem, onSaved }: { viagem: Viagem; onSa
       <p className="text-xs text-muted-foreground">
         Dias corridos · Vencimento no fim do dia previsto.
       </p>
+      <div className="space-y-1 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+        <p><strong>Cadastrada no sistema em</strong> {formatarRegistro.format(cadastro)}</p>
+        {atrasoNoCadastro > 0 && (
+          <p>Lançada {atrasoNoCadastro} {atrasoNoCadastro === 1 ? "dia" : "dias"} após a saída.</p>
+        )}
+      </div>
+
+      {admin && viagem.inicio_em && (
+        <details className="rounded-md border p-3">
+          <summary className="cursor-pointer text-sm font-semibold">Corrigir data de início</summary>
+          <form className="mt-3 space-y-2" onSubmit={(event) => {
+            event.preventDefault();
+            atualizacao.mutate({ acao: "corrigir_inicio", data_inicio: inicioCorrigido, observacao: motivoCorrecao });
+          }}>
+            <label className="block text-sm">
+              Data real da saída
+              <Input className="mt-1 w-44" type="date" required max={viagem.conclusao_em ?? hoje}
+                value={inicioCorrigido} onChange={(event) => setInicioCorrigido(event.target.value)} />
+            </label>
+            <label className="block text-sm">
+              Motivo da correção
+              <Textarea className="mt-1" required maxLength={500} value={motivoCorrecao}
+                onChange={(event) => setMotivoCorrecao(event.target.value)} />
+            </label>
+            <Button type="submit" variant="outline" disabled={atualizacao.isPending || !motivoCorrecao.trim() || inicioCorrigido === viagem.inicio_em}>
+              Salvar correção
+            </Button>
+          </form>
+        </details>
+      )}
 
       {admin && (
         <form
@@ -111,7 +166,7 @@ export function AcompanhamentoViagem({ viagem, onSaved }: { viagem: Viagem; onSa
                 className="mt-1"
                 required
                 max={hoje}
-                value={inicio || hoje}
+                value={inicio || dataSugerida}
                 onChange={(event) => setInicio(event.target.value)}
               />
             </label>
@@ -123,7 +178,7 @@ export function AcompanhamentoViagem({ viagem, onSaved }: { viagem: Viagem; onSa
             onClick={() =>
               atualizacao.mutate({
                 acao: "iniciar",
-                ...(admin ? { data_inicio: inicio || hoje } : {}),
+                ...(admin ? { data_inicio: inicio || dataSugerida } : {}),
               })
             }
           >
@@ -196,28 +251,16 @@ export function AcompanhamentoViagem({ viagem, onSaved }: { viagem: Viagem; onSa
         </form>
       )}
 
-      {(viagem.acompanhamento ?? []).some(
-        (event) =>
-          !viagem.inicio_em ||
-          event.dia < viagem.inicio_em ||
-          (viagem.conclusao_em && event.dia > viagem.conclusao_em),
-      ) && (
+      {complementares.length > 0 && (
         <div className="space-y-2 text-sm">
           <h3 className="font-semibold">Registros complementares</h3>
-          {(viagem.acompanhamento ?? [])
-            .filter(
-              (event) =>
-                !viagem.inicio_em ||
-                event.dia < viagem.inicio_em ||
-                (viagem.conclusao_em && event.dia > viagem.conclusao_em),
-            )
-            .map((event) => (
-              <p key={event.id} className="break-words rounded-md border p-2">
-                {formatDateBR(event.dia)} · {event.status}
-                {event.tipo === "prazo" ? ` · Prazo de ${event.prazo_dias} dias` : ""}
-                {event.observacao && ` — ${event.observacao}`}
-              </p>
-            ))}
+          {complementares.map((event) => (
+            <p key={event.id} className="break-words rounded-md border p-2">
+              {event.tipo !== "correcao_inicio" && `${formatDateBR(event.dia)} · `}
+              {textoEvento(event)}
+              {event.observacao && ` — ${event.observacao}`}
+            </p>
+          ))}
         </div>
       )}
 
@@ -227,9 +270,9 @@ export function AcompanhamentoViagem({ viagem, onSaved }: { viagem: Viagem; onSa
           <ol className="grid gap-2 sm:grid-cols-2">
             {dias.map((dia, index) => {
               const futuro = dia > hoje && !info.finalizada;
-              const registros = (viagem.acompanhamento ?? []).filter((event) => event.dia === dia);
-              const prazoDoDia = (viagem.acompanhamento ?? [])
-                .filter((event) => event.dia <= dia)
+              const registros = eventos.filter((event) => event.tipo !== "correcao_inicio" && event.dia === dia);
+              const prazoDoDia = eventos
+                .filter((event) => event.tipo !== "correcao_inicio" && event.dia <= dia)
                 .at(-1)?.prazo_dias;
               const prazoNesteDia = prazoDoDia
                 ? somarDias(viagem.inicio_em!, prazoDoDia - 1)
@@ -255,13 +298,7 @@ export function AcompanhamentoViagem({ viagem, onSaved }: { viagem: Viagem; onSa
                   ) : (
                     registros.map((event) => (
                       <p key={event.id} className="mt-1 break-words text-xs text-muted-foreground">
-                        {event.tipo === "prazo"
-                          ? `Prazo ajustado para ${event.prazo_dias} dias.`
-                          : event.tipo === "inicio"
-                            ? "Início registrado."
-                            : event.tipo === "reabertura"
-                              ? "Viagem reaberta."
-                              : event.status}
+                        {textoEvento(event)}
                         {event.observacao && ` — ${event.observacao}`}
                       </p>
                     ))

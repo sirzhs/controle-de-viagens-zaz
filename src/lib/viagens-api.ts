@@ -91,7 +91,7 @@ export async function getViagemCompartilhada(token: string, signal: AbortSignal)
 }
 
 export type AtualizacaoAndamento = {
-  acao: "iniciar" | "atualizar" | "prazo" | "reabrir";
+  acao: "iniciar" | "atualizar" | "prazo" | "reabrir" | "corrigir_inicio";
   observacao?: string;
   status_viagem?: ViagemForm["status_viagem"];
   prazo_dias?: number;

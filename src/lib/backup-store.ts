@@ -17,10 +17,12 @@ const evento = z.object({
   dia: data,
   registrado_em: timestamp,
   status: z.enum(STATUS_VIAGEM),
-  tipo: z.enum(["inicio", "status", "observacao", "prazo", "reabertura"]),
+  tipo: z.enum(["inicio", "status", "observacao", "prazo", "reabertura", "correcao_inicio"]),
   observacao: z.string().max(500),
+  inicio_anterior: data.optional(),
+  inicio_corrigido: data.optional(),
   prazo_dias: z.number().int().min(1).max(730).nullable(),
-});
+}).refine((event) => event.tipo !== "correcao_inicio" || !!(event.inicio_anterior && event.inicio_corrigido));
 const acompanhamento = z.object({
   inicio_em: data.nullable().optional(),
   conclusao_em: data.nullable().optional(),
