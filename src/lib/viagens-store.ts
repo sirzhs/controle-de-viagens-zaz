@@ -1,10 +1,13 @@
+import { aplicarAcompanhamento, atualizacaoSchema, type RegistroAcompanhado } from "./acompanhamento-store.ts";
+import type { AndamentoViagem } from "./acompanhamento.ts";
+import { fusoViagem } from "./fusos.ts";
 import type { Permissao } from "./equipe.ts";
 import { isForeignRequest, readJson } from "./request-security.ts";
 import { gerenciarCompartilhamento } from "./compartilhamentos.ts";
-import { STATUS_VIAGEM, maskCpfForList, toRow, viagemSchema } from "./viagens.ts";
+import { maskCpfForList, toRow, viagemSchema } from "./viagens.ts";
 
 export type ViagemRow = ReturnType<typeof toRow>;
-export type Viagem = ViagemRow & { id: string; created_at: string; updated_at: string };
+export type Viagem = ViagemRow & AndamentoViagem & { id: string; created_at: string; updated_at: string };
 type Bind = string;
 
 export interface ViagensDb {
@@ -58,6 +61,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
         const trip = unpack(row);
         // Keep only the digits that the list is intended to display.
         if (trip.motorista_cpf) trip.motorista_cpf = maskCpfForList(trip.motorista_cpf);
+        delete trip.acompanhamento;
         return trip;
       }));
     }
@@ -82,13 +86,27 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
     const input = payload.data;
     const now = new Date().toISOString();
     if (method === "PATCH" && id) {
-      const status = (input as { status_viagem?: (typeof STATUS_VIAGEM)[number] } | null)?.status_viagem;
-      if (!status || !STATUS_VIAGEM.includes(status)) return reply({ erro: "Status de viagem inválido." }, 400);
+      const checked = atualizacaoSchema.safeParse(input);
+      if (!checked.success) return reply({ erro: checked.error.issues[0]?.message ?? "Revise a atualização." }, 400);
+      const update = checked.data;
+      if (!admin && (update.acao === "prazo" || update.acao === "reabrir" || update.data_inicio !== undefined)) {
+        return reply({ erro: "Somente a administração pode ajustar o prazo, a data de início ou reabrir uma viagem." }, 403);
+      }
+      const [current] = await db.all<Stored>(`SELECT ${columns} FROM viagens WHERE owner_id = ? AND id = ?`, owner, id);
+      if (!current) return reply({ erro: "Viagem não encontrada." }, 404);
+      const original: RegistroAcompanhado = JSON.parse(current.registro);
+      let updated: RegistroAcompanhado;
+      try {
+        updated = aplicarAcompanhamento(original, update, admin);
+      } catch (error) {
+        return reply({ erro: (error as Error).message }, 400);
+      }
+      if (updated === original) return reply({ id });
       const changes = await db.run(
-        "UPDATE viagens SET registro = json_set(registro, '$.status_viagem', ?), updated_at = ? WHERE owner_id = ? AND id = ?",
-        status, now, owner, id,
+        "UPDATE viagens SET registro = ?, updated_at = ? WHERE owner_id = ? AND id = ? AND registro = ?",
+        JSON.stringify(updated), now, owner, id, current.registro,
       );
-      return changes ? reply({ id }) : reply({ erro: "Viagem não encontrada." }, 404);
+      return changes ? reply({ id }) : reply({ erro: "A viagem foi atualizada por outra pessoa. Recarregue antes de tentar novamente." }, 409);
     }
 
     const checked = viagemSchema.safeParse(input);
@@ -97,17 +115,51 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
     }
     const row = toRow(checked.data);
     if (id) {
+      const [current] = await db.all<Stored>(`SELECT ${columns} FROM viagens WHERE owner_id = ? AND id = ?`, owner, id);
+      if (!current) return reply({ erro: "Viagem não encontrada." }, 404);
+      const expected = (input as { versao?: unknown } | null)?.versao;
+      if (expected !== undefined && expected !== current.updated_at) {
+        return reply({ erro: "A viagem mudou desde que o formulário foi aberto. Recarregue antes de salvar." }, 409);
+      }
+      const original: RegistroAcompanhado = JSON.parse(current.registro);
+      const fuso = row.fuso_horario === undefined ? fusoViagem(original) : row.fuso_horario || fusoViagem(row);
+      if (original.inicio_em && row.fuso_horario !== undefined && fuso !== fusoViagem(original)) {
+        return reply({ erro: "O fuso horário deve ser definido antes de iniciar a viagem." }, 400);
+      }
+      let updated: RegistroAcompanhado = { ...original, ...row, fuso_horario: original.inicio_em ? fusoViagem(original) : fuso };
+      try {
+        if (row.prazo_dias !== undefined && row.prazo_dias !== (original.prazo_dias ?? null)) {
+          if (row.prazo_dias === null) {
+            if (original.inicio_em) return reply({ erro: "Uma viagem iniciada precisa manter o prazo em dias." }, 400);
+          } else {
+            updated.prazo_dias = original.prazo_dias ?? null;
+            updated.status_viagem = original.status_viagem;
+            updated = aplicarAcompanhamento(updated, { acao: "prazo", prazo_dias: row.prazo_dias }, admin);
+          }
+        }
+        if (row.status_viagem !== original.status_viagem) {
+          updated.status_viagem = original.status_viagem;
+          updated = aplicarAcompanhamento(updated, { status_viagem: row.status_viagem }, admin);
+        }
+      } catch (error) {
+        return reply({ erro: (error as Error).message }, 400);
+      }
       const changes = await db.run(
-        "UPDATE viagens SET data = ?, registro = ?, updated_at = ? WHERE owner_id = ? AND id = ?",
-        row.data, JSON.stringify(row), now, owner, id,
+        "UPDATE viagens SET data = ?, registro = ?, updated_at = ? WHERE owner_id = ? AND id = ? AND registro = ?",
+        row.data, JSON.stringify(updated), now, owner, id, current.registro,
       );
-      return changes ? reply({ id }) : reply({ erro: "Viagem não encontrada." }, 404);
+      return changes ? reply({ id }) : reply({ erro: "A viagem foi atualizada por outra pessoa. Recarregue antes de tentar novamente." }, 409);
     }
 
+    let createdRecord: RegistroAcompanhado = { ...row, fuso_horario: row.fuso_horario || fusoViagem(row) };
+    if (row.status_viagem !== "Aguardando") {
+      createdRecord.status_viagem = "Aguardando";
+      createdRecord = aplicarAcompanhamento(createdRecord, { status_viagem: row.status_viagem }, admin);
+    }
     const created = crypto.randomUUID();
     await db.run(
       "INSERT INTO viagens (id, owner_id, data, registro, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-      created, owner, row.data, JSON.stringify(row), now, now,
+      created, owner, row.data, JSON.stringify(createdRecord), now, now,
     );
     return reply({ id: created }, 201);
   } catch {

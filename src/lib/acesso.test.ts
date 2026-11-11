@@ -208,6 +208,7 @@ describe("acesso administrativo", () => {
       via_uf: "AM",
       trecho: ["PA"],
       status_viagem: "Em viagem",
+      modal: null, prazo_dias: null, inicio_em: null, conclusao_em: null, fuso_horario: null,
     });
     expect((await read(token, "DELETE")).status).toBe(405);
     await db.run("UPDATE viagem_compartilhamentos SET expires_at = '2000-01-01'");

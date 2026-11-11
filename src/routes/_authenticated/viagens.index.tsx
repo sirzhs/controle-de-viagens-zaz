@@ -6,6 +6,9 @@ import { AlertTriangle, Download, Loader2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AndamentoViagem, ModalBadge } from "@/components/AndamentoViagem";
+import { useAgora } from "@/hooks/use-agora";
+import { andamento } from "@/lib/acompanhamento";
 import { StatusBadge } from "@/components/StatusBadge";
 import { listViagens, updateViagem, type Viagem } from "@/lib/viagens-api";
 import { MODAIS, STATUS_VIAGEM, UFS, formatDateBR, formatPlaca, rotuloTipoMc } from "@/lib/viagens";
@@ -18,14 +21,15 @@ export const Route = createFileRoute("/_authenticated/viagens/")({
 const sel = "h-10 rounded-md border border-input bg-card px-2 text-sm";
 
 function Lista() {
+  const agora = useAgora();
   const admin = usePapel() === "admin";
   const visualizar = usePermissao("visualizar");
   const cadastrar = usePermissao("cadastrar");
   const atualizarStatus = usePermissao("atualizar_status");
   const qc = useQueryClient();
   const [exportando, setExportando] = useState<"pdf" | "xlsx" | null>(null);
-  const q = useQuery({ queryKey: ["viagens"], queryFn: listViagens, enabled: visualizar });
-  const [f, setF] = useState({ q: "", de: "", ate: "", modal: "", status: "", origem: "", base: "" });
+  const q = useQuery({ queryKey: ["viagens"], queryFn: listViagens, enabled: visualizar, refetchInterval: 60_000 });
+  const [f, setF] = useState({ q: "", de: "", ate: "", modal: "", status: "", origem: "", base: "", situacao: "" });
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
 
   const rows = useMemo(() => {
@@ -34,13 +38,14 @@ function Lista() {
       if (t && ![r.mc, r.mdf, r.motorista_nome, r.placa_cavalo, r.placa_carreta].some((x) => x?.toUpperCase().replace(/-/g, "").includes(t))) return false;
       if (f.de && r.data < f.de) return false;
       if (f.ate && r.data > f.ate) return false;
+      if (f.situacao && andamento(r, agora).situacao !== f.situacao) return false;
       if (f.modal && r.modal !== f.modal) return false;
       if (f.status && r.status_viagem !== f.status) return false;
       if (f.origem && r.via_uf !== f.origem) return false;
       if (f.base && !(r.base ?? "").toLowerCase().includes(f.base.toLowerCase())) return false;
       return true;
     });
-  }, [q.data, f]);
+  }, [q.data, f, agora]);
 
   const changeStatus = async (r: Viagem, status: Viagem["status_viagem"]) => {
     try {
@@ -72,6 +77,12 @@ function Lista() {
     </section>
   );
 
+  const situacoes = [
+    { valor: "no_prazo", nome: "Iniciadas no prazo", cor: "border-emerald-300" },
+    { valor: "atrasada", nome: "Atrasadas", cor: "border-red-300" },
+    { valor: "finalizada", nome: "Finalizadas", cor: "border-blue-300" },
+    { valor: "aguardando", nome: "Aguardando início", cor: "border-border" },
+  ];
   const counts = STATUS_VIAGEM.map((s) => [s, (q.data ?? []).filter((r) => r.status_viagem === s).length] as const);
 
   return (
@@ -88,6 +99,18 @@ function Lista() {
           ))}
           {cadastrar && <Button asChild><Link to="/viagens/nova"><Plus className="size-4" /> Nova viagem</Link></Button>}
         </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {situacoes.map((item) => {
+          const count = (q.data ?? []).filter((viagem) => (!f.modal || viagem.modal === f.modal) && andamento(viagem, agora).situacao === item.valor).length;
+          return <button key={item.valor} type="button" onClick={() => set("situacao", f.situacao === item.valor ? "" : item.valor)}
+            className={`rounded-lg border bg-card p-3 text-left ${item.cor} ${f.situacao === item.valor ? "ring-2 ring-primary" : ""}`}
+            aria-pressed={f.situacao === item.valor}>
+            <p className="text-sm font-medium">{item.nome}</p>
+            <p className="mt-1 text-2xl font-semibold">{count}</p>
+          </button>;
+        })}
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -109,6 +132,11 @@ function Lista() {
         <Input aria-label="Data final" type="date" value={f.ate} onChange={(e) => set("ate", e.target.value)} />
         <select aria-label="Modal" className={sel} value={f.modal} onChange={(e) => set("modal", e.target.value)}>
           <option value="">Todos os modais</option>{MODAIS.map((m) => <option key={m}>{m}</option>)}
+        </select>
+        <select aria-label="Situação do prazo" className={sel} value={f.situacao} onChange={(e) => set("situacao", e.target.value)}>
+          <option value="">Todas as situações</option>
+          {situacoes.map((item) => <option key={item.valor} value={item.valor}>{item.nome}</option>)}
+          <option value="sem_prazo">Iniciadas sem prazo</option>
         </select>
         <select aria-label="Origem" className={sel} value={f.origem} onChange={(e) => set("origem", e.target.value)}>
           <option value="">Toda origem</option>{UFS.map((m) => <option key={m}>{m}</option>)}
@@ -132,9 +160,10 @@ function Lista() {
       ) : (
         <ul className="space-y-2">
           {rows.map((r) => (
-            <li key={r.id} className="rounded-lg border bg-card p-3">
+            <li key={r.id} className={`rounded-lg border bg-card p-3 ${andamento(r, agora).situacao === "atrasada" ? "border-red-300" : andamento(r, agora).finalizada ? "border-blue-300" : r.inicio_em ? "border-emerald-300" : ""}`}>
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <Link to="/viagens/$id" params={{ id: r.id }} className="min-w-0 flex-1">
+                  <div className="mb-2"><ModalBadge modal={r.modal} /></div>
                   <p className="font-mono font-semibold text-primary">MC {r.mc} <span className="font-sans text-xs font-normal text-muted-foreground">· {rotuloTipoMc(r.tipo_mc)} · {formatDateBR(r.data)}</span></p>
                   <p className="text-sm text-muted-foreground">MDF {r.mdf ?? "—"} · {formatPlaca(r.placa_cavalo)} / {formatPlaca(r.placa_carreta)}</p>
                   <p className="text-sm">{r.motorista_nome ?? "—"} <span className="font-mono text-xs text-muted-foreground">{r.motorista_cpf ?? "—"}</span></p>
@@ -142,11 +171,12 @@ function Lista() {
                 </Link>
                 <div className="flex items-center gap-2">
                   <StatusBadge value={r.status_ciot} className="hidden sm:inline-flex" />
-                  {atualizarStatus ? <select aria-label={`Status da viagem MC ${r.mc}`} className={sel} value={r.status_viagem} onChange={(e) => changeStatus(r, e.target.value as Viagem["status_viagem"])}>
+                  {atualizarStatus && r.status_viagem !== "Finalizado" ? <select aria-label={`Status da viagem MC ${r.mc}`} className={sel} value={r.status_viagem} onChange={(e) => changeStatus(r, e.target.value as Viagem["status_viagem"])}>
                     {STATUS_VIAGEM.map((s) => <option key={s}>{s}</option>)}
                   </select> : <StatusBadge value={r.status_viagem} />}
                 </div>
               </div>
+              <div className="mt-3"><AndamentoViagem viagem={r} agora={agora} compacto /></div>
             </li>
           ))}
         </ul>

@@ -29,8 +29,8 @@ export function createViagem(form: ViagemForm) {
   return request<{ id: string }>("", "POST", form);
 }
 
-export function updateViagem(id: string, form: ViagemForm | Pick<ViagemRow, "status_viagem">) {
-  return request<{ id: string }>(`/${encodeURIComponent(id)}`, "mc" in form ? "PUT" : "PATCH", form);
+export function updateViagem(id: string, form: ViagemForm | Pick<ViagemRow, "status_viagem">, versao?: string) {
+  return request<{ id: string }>(`/${encodeURIComponent(id)}`, "mc" in form ? "PUT" : "PATCH", versao ? { ...form, versao } : form);
 }
 
 export function deleteViagem(id: string) {
@@ -57,6 +57,8 @@ export function viagemToForm(r: Viagem): ViagemForm {
     via_uf: r.via_uf as UF,
     trecho: r.trecho as UF[],
     status_viagem: r.status_viagem as ViagemForm["status_viagem"],
+    prazo_dias: r.prazo_dias ?? null,
+    fuso_horario: r.fuso_horario as ViagemForm["fuso_horario"] ?? "",
     balsa_empurrador: r.balsa_empurrador ?? "",
     capitao_nome: r.capitao_nome ?? "",
     porto: r.porto ?? "",
@@ -86,4 +88,17 @@ export async function getViagemCompartilhada(token: string, signal: AbortSignal)
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Não foi possível consultar a viagem.");
   return response.json();
+}
+
+export type AtualizacaoAndamento = {
+  acao: "iniciar" | "atualizar" | "prazo" | "reabrir";
+  observacao?: string;
+  status_viagem?: ViagemForm["status_viagem"];
+  prazo_dias?: number;
+  data_inicio?: string;
+  operacao_id: string;
+};
+
+export function atualizarAndamento(id: string, atualizacao: AtualizacaoAndamento) {
+  return request<{ id: string }>(`/${encodeURIComponent(id)}`, "PATCH", atualizacao);
 }

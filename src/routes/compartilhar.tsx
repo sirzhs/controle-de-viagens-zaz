@@ -1,5 +1,7 @@
 import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { AndamentoViagem, ModalBadge } from "@/components/AndamentoViagem";
+import { useAgora } from "@/hooks/use-agora";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { formatDateBR } from "@/lib/viagens";
@@ -16,6 +18,7 @@ export const Route = createFileRoute("/compartilhar")({
 });
 
 function ConsultaCompartilhada() {
+  const agora = useAgora();
   const token = useLocation({ select: (location) => location.hash });
   const valido = /^[a-f0-9]{64}$/.test(token);
   const consulta = useQuery({
@@ -43,6 +46,9 @@ function ConsultaCompartilhada() {
             </Button>
           </div>
         ) : viagem ? (
+          <div className="space-y-4">
+          {viagem.modal && <ModalBadge modal={viagem.modal} />}
+          {(viagem.inicio_em || viagem.prazo_dias) && <AndamentoViagem viagem={viagem} agora={agora} />}
           <dl className="grid grid-cols-[auto_1fr] items-start gap-x-6 gap-y-4 text-sm">
             <dt className="text-muted-foreground">MC</dt>
             <dd className="break-all font-mono">{viagem.mc}</dd>
@@ -55,6 +61,7 @@ function ConsultaCompartilhada() {
               <StatusBadge value={viagem.status_viagem} />
             </dd>
           </dl>
+          </div>
         ) : (
           <p role="status">Carregando viagem…</p>
         )}

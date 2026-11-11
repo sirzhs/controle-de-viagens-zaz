@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FUSOS_VALORES } from "./fusos.ts";
 
 export const UFS = [
   "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA",
@@ -105,6 +106,8 @@ export const viagemSchema = z
     modal: z.enum(MODAIS, { error: "Selecione o modal" }),
     via_uf: z.enum(UFS, { error: "Selecione a UF inicial (Via)" }),
     trecho: z.array(z.enum(UFS)).max(UFS.length - 1, "Selecione até 26 UFs no trecho"),
+    fuso_horario: z.enum(FUSOS_VALORES).optional().or(z.literal("")),
+    prazo_dias: z.number().int().min(1, "Informe ao menos 1 dia").max(730, "Use até 730 dias").nullable().optional(),
     status_viagem: z.enum(STATUS_VIAGEM, { error: "Selecione o status" }),
     balsa_empurrador: optText(150),
     capitao_nome: optText(150),
@@ -143,6 +146,8 @@ export const emptyViagem = (): ViagemForm => ({
   via_uf: "" as UF,
   trecho: [],
   status_viagem: "Aguardando",
+  prazo_dias: null,
+  fuso_horario: "",
   balsa_empurrador: "",
   capitao_nome: "",
   porto: "",
@@ -170,6 +175,8 @@ export function toRow(v: z.output<typeof viagemSchema>) {
     via_uf: v.via_uf,
     trecho: v.trecho,
     status_viagem: v.status_viagem,
+    ...(v.fuso_horario !== undefined ? { fuso_horario: v.fuso_horario } : {}),
+    ...(v.prazo_dias !== undefined ? { prazo_dias: v.prazo_dias } : {}),
     balsa_empurrador: n(v.balsa_empurrador),
     capitao_nome: n(v.capitao_nome),
     porto: n(v.porto),

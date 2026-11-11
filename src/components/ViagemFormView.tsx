@@ -8,10 +8,12 @@ import {
   type UF, type ViagemForm,
 } from "@/lib/viagens";
 import { z } from "zod";
+import { FUSOS_BRASIL, fusoDaOrigem, nomeFuso } from "@/lib/fusos";
 
 type Props = {
   initial: ViagemForm;
   readOnly?: boolean;
+  fusoBloqueado?: boolean;
   submitLabel: string;
   onSubmit: (v: z.output<typeof viagemSchema>) => Promise<void>;
   onCancel: () => void;
@@ -45,7 +47,7 @@ function Field({ id, label, required, error, children, wide }: {
 
 const selectCls = "h-10 w-full rounded-md border border-input bg-card px-3 text-sm aria-[invalid=true]:border-destructive";
 
-export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readOnly = false }: Props) {
+export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readOnly = false, fusoBloqueado = false }: Props) {
   const [v, setV] = useState<ViagemForm>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof ViagemForm, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -98,6 +100,20 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
           <select id="status_viagem" className={selectCls} value={v.status_viagem} onChange={(e) => set("status_viagem", e.target.value as never)}>
             {STATUS_VIAGEM.map((t) => <option key={t}>{t}</option>)}
           </select>
+        </Field>
+        <Field id="fuso_horario" label="Fuso horário da viagem">
+          <select id="fuso_horario" className={selectCls} disabled={fusoBloqueado}
+            value={v.fuso_horario ?? ""} onChange={(e) => set("fuso_horario", e.target.value as ViagemForm["fuso_horario"])}>
+            <option value="">Automático pela origem — {nomeFuso(fusoDaOrigem(v.via_uf))}</option>
+            {FUSOS_BRASIL.map((fuso) => <option key={fuso.valor} value={fuso.valor}>{fuso.nome}</option>)}
+          </select>
+          <p className="mt-1 text-xs text-muted-foreground">O prazo vence no fim do dia deste fuso. Defina antes de iniciar.</p>
+        </Field>
+        <Field id="prazo_dias" label="Prazo da viagem (dias corridos)" error={errors.prazo_dias}>
+          <Input id="prazo_dias" type="number" min={1} max={730} step={1}
+            value={v.prazo_dias ?? ""} onChange={(e) => set("prazo_dias", e.target.value === "" ? null : Number(e.target.value))}
+            aria-invalid={!!errors.prazo_dias} aria-describedby="prazo-hint" />
+          <p id="prazo-hint" className="mt-1 text-xs text-muted-foreground">O início vale como dia 1. O prazo começa ao iniciar a viagem.</p>
         </Field>
         <Field id="mc" label="MC" required error={errors.mc}>{txt("mc", { inputMode: "numeric", className: "font-mono" })}</Field>
         <Field id="mdf" label="MDF" error={errors.mdf}>{txt("mdf", { className: "font-mono" })}</Field>

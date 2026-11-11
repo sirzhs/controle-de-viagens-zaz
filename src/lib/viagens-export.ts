@@ -1,3 +1,5 @@
+import { andamento } from "./acompanhamento.ts";
+import { fusoViagem, nomeFuso } from "./fusos.ts";
 import type { Viagem } from "./viagens-api";
 import { formatDateBR, maskCpfForList, rotuloTipoMc, todayISO } from "./viagens.ts";
 
@@ -37,16 +39,31 @@ export async function criarExcel(viagens: Viagem[]) {
     { header: "Via (UF inicial)", key: "via_uf", width: 18 },
     { header: "Trecho", key: "trecho", width: 30 },
     { header: "Status da viagem", key: "status_viagem", width: 21 },
+    { header: "Início da viagem", key: "inicio_em", width: 18 },
+    { header: "Prazo (dias)", key: "prazo_dias", width: 14 },
+    { header: "Previsão de término", key: "previsao", width: 20 },
+    { header: "Dias decorridos", key: "dias_decorridos", width: 18 },
+    { header: "Dias de atraso", key: "dias_atraso", width: 17 },
+    { header: "Conclusão", key: "conclusao_em", width: 18 },
+    { header: "Fuso horário", key: "fuso", width: 30 },
     { header: "Balsa / Empurrador", key: "balsa_empurrador", width: 25 },
     { header: "Nome do capitão", key: "capitao_nome", width: 25 },
     { header: "Porto", key: "porto", width: 22 },
     { header: "Base", key: "base", width: 22 },
   ];
+  const agora = new Date();
   for (const viagem of viagens) {
+    const prazo = andamento(viagem, agora);
     const date = new Date(`${viagem.data}T00:00:00Z`);
     sheet.addRow({
       ...viagem,
       tipo_mc: rotuloTipoMc(viagem.tipo_mc),
+      inicio_em: formatDateBR(viagem.inicio_em),
+      conclusao_em: formatDateBR(viagem.conclusao_em),
+      previsao: formatDateBR(prazo.previsao),
+      dias_decorridos: prazo.dias,
+      dias_atraso: prazo.atraso,
+      fuso: nomeFuso(fusoViagem(viagem)),
       data: Number.isNaN(date.getTime()) ? viagem.data : date,
       motorista_cpf: cpfMascarado(viagem.motorista_cpf),
       trecho: viagem.trecho.join(" > "),
@@ -67,22 +84,29 @@ const grupo = (...values: (string | null)[]) => values.filter(Boolean).join("\n"
 
 export async function criarPdf(viagens: Viagem[]) {
   const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+  const agora = new Date();
   const pdf = new jsPDF({ orientation: "landscape", format: "a4", unit: "mm" });
   pdf.setProperties({ title: "Controle de Viagens", subject: "Relatório de viagens" });
   autoTable(pdf, {
     startY: 28,
     margin: { top: 28, bottom: 13, left: 10, right: 10 },
     head: [["Viagem", "Placas", "Motorista", "Documentação", "Rota", "Status da viagem", "Trecho fluvial e base"]],
-    body: viagens.map((v) => [
-      grupo(formatDateBR(v.data), rotuloTipoMc(v.tipo_mc), linha("MC", v.mc), linha("MDF", v.mdf)),
-      grupo(linha("Cavalo", v.placa_cavalo), linha("Carreta", v.placa_carreta)),
-      grupo(v.motorista_nome, cpfMascarado(v.motorista_cpf), v.motorista_tipo),
-      grupo(linha("Contrato", v.contrato), linha("CIOT", v.ciot), v.status_ciot),
-      grupo(v.modal, linha("Via", v.via_uf), linha("Trecho", v.trecho.join(" > "))),
-      v.status_viagem,
-      grupo(linha("Balsa / empurrador", v.balsa_empurrador), linha("Capitão", v.capitao_nome),
-        linha("Porto", v.porto), linha("Base", v.base)),
-    ]),
+    body: viagens.map((v) => {
+      const prazo = andamento(v, agora);
+      return [
+        grupo(formatDateBR(v.data), rotuloTipoMc(v.tipo_mc), linha("MC", v.mc), linha("MDF", v.mdf)),
+        grupo(linha("Cavalo", v.placa_cavalo), linha("Carreta", v.placa_carreta)),
+        grupo(v.motorista_nome, cpfMascarado(v.motorista_cpf), v.motorista_tipo),
+        grupo(linha("Contrato", v.contrato), linha("CIOT", v.ciot), v.status_ciot),
+        grupo(v.modal, linha("Via", v.via_uf), linha("Trecho", v.trecho.join(" > "))),
+        grupo(v.status_viagem,
+          prazo.dias !== null ? `Dia ${prazo.dias}${v.prazo_dias ? ` de ${v.prazo_dias}` : ""}` : "",
+          prazo.previsao ? `Previsão ${formatDateBR(prazo.previsao)}` : "",
+          prazo.atraso > 0 ? `${prazo.atraso} dias de atraso` : ""),
+        grupo(linha("Balsa / empurrador", v.balsa_empurrador), linha("Capitão", v.capitao_nome),
+          linha("Porto", v.porto), linha("Base", v.base)),
+      ];
+    }),
     styles: { font: "helvetica", fontSize: 8, cellPadding: 2, overflow: "linebreak", valign: "top" },
     headStyles: { fillColor: [23, 51, 77], textColor: 255 },
     alternateRowStyles: { fillColor: [241, 245, 249] },

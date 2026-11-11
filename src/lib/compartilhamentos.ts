@@ -3,8 +3,8 @@ import type { Viagem, ViagensDb } from "./viagens-store.ts";
 
 export type ViagemCompartilhada = Pick<
   Viagem,
-  "mc" | "data" | "via_uf" | "trecho" | "status_viagem"
->;
+  "mc" | "data" | "via_uf" | "trecho" | "status_viagem" | "prazo_dias" | "inicio_em" | "conclusao_em" | "fuso_horario"
+> & { modal: Viagem["modal"] | null };
 export type Compartilhamento = { expiresAt: string };
 export const consultaCompartilhadaPath = "/api/compartilhamento";
 const validadeMs = 7 * 24 * 60 * 60 * 1000;
@@ -75,7 +75,12 @@ export async function consultarCompartilhamento(request: Request, db: ViagensDb,
       `SELECT v.data, json_extract(v.registro, '$.mc') AS mc,
               json_extract(v.registro, '$.via_uf') AS via_uf,
               json_extract(v.registro, '$.trecho') AS trecho,
-              json_extract(v.registro, '$.status_viagem') AS status_viagem
+              json_extract(v.registro, '$.status_viagem') AS status_viagem,
+              json_extract(v.registro, '$.modal') AS modal,
+              json_extract(v.registro, '$.prazo_dias') AS prazo_dias,
+              json_extract(v.registro, '$.inicio_em') AS inicio_em,
+              json_extract(v.registro, '$.conclusao_em') AS conclusao_em,
+              json_extract(v.registro, '$.fuso_horario') AS fuso_horario
        FROM viagem_compartilhamentos c JOIN viagens v ON v.id = c.viagem_id
        WHERE v.owner_id = ? AND c.token_hash = ? AND c.expires_at > ?`,
       owner,

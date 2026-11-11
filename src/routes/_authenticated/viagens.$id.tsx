@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronLeft, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { AcompanhamentoViagem } from "@/components/AcompanhamentoViagem";
 import { ViagemFormView } from "@/components/ViagemFormView";
 import { CompartilharViagem } from "@/components/CompartilharViagem";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -99,14 +100,16 @@ function EditarViagem() {
           </AlertDialog>
         )}
       </div>
+      <AcompanhamentoViagem key={q.data.updated_at} viagem={q.data} />
       <ViagemFormView
         key={q.data.updated_at}
         readOnly={!admin}
+        fusoBloqueado={!!q.data.inicio_em}
         initial={viagemToForm(q.data)}
         submitLabel="Salvar alterações"
         onCancel={() => navigate({ to: "/viagens" })}
         onSubmit={async (v) => {
-          await updateViagem(id, v);
+          await updateViagem(id, v, q.data!.updated_at);
           await qc.invalidateQueries({ queryKey: ["viagens"] });
           toast.success("Alterações salvas.");
         }}
