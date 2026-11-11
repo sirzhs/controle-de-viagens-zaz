@@ -5,7 +5,6 @@ import { Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { acesso, AcessoContext } from "@/lib/acesso-client";
-import { formatCpf } from "@/lib/viagens";
 
 export const Route = createFileRoute("/_authenticated")({ component: Layout });
 
@@ -22,8 +21,11 @@ function Layout() {
     setError("");
     try {
       const result = await action();
-      await qc.cancelQueries({ queryKey: ["viagens"] });
-      qc.removeQueries({ queryKey: ["viagens"] });
+      await qc.cancelQueries({ queryKey: ["acesso"] });
+      for (const key of ["viagens", "usuarios"]) {
+        await qc.cancelQueries({ queryKey: [key] });
+        qc.removeQueries({ queryKey: [key] });
+      }
       qc.setQueryData(["acesso"], result);
       if (result.configurado) setConfigured(true);
     } catch (err) {
@@ -42,7 +44,8 @@ function Layout() {
           </Link>
           {role && (
             <div className="ml-auto flex items-center gap-2">
-              <span className="hidden text-xs sm:inline">Administração</span>
+              {role === "admin" && <Link to="/usuarios" className="text-sm font-medium">Usuários</Link>}
+              <span className="hidden text-xs sm:inline">{role === "admin" ? "Administração" : "Equipe"}</span>
               <Button type="button" variant="secondary" size="sm" disabled={pending}
                 onClick={() => changeSession(() => acesso("DELETE"))}>Sair</Button>
             </div>
@@ -58,12 +61,12 @@ function Layout() {
         </p>}
         {query.isPending ? <p role="status">Verificando acesso…</p> : query.isError ?
           <Button type="button" variant="outline" onClick={() => query.refetch()}>Tentar novamente</Button> : role ?
-          <AcessoContext.Provider value={role}>
+          <AcessoContext.Provider value={{ papel: role, permissoes: query.data?.permissoes ?? [] }}>
             {query.data?.podeConfigurar && <ConfigurarAcesso busy={pending}
               submit={(admin) => changeSession(() => acesso("POST", { admin }, true))} />}
             <Outlet />
           </AcessoContext.Provider> :
-          <Entrar busy={pending} submit={(cpf, senha) => changeSession(() => acesso("POST", { cpf, senha }))} />}
+          <Entrar busy={pending} submit={(documento, senha) => changeSession(() => acesso("POST", { documento, senha }))} />}
       </main>
     </div>
   );
@@ -71,28 +74,28 @@ function Layout() {
 
 function Entrar({ busy, submit }: {
   busy: boolean;
-  submit: (cpf: string, senha: string) => Promise<void>;
+  submit: (documento: string, senha: string) => Promise<void>;
 }) {
-  const [cpf, setCpf] = useState("");
+  const [documento, setDocumento] = useState("");
   const [senha, setSenha] = useState("");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await submit(cpf, senha);
+    await submit(documento, senha);
     setSenha("");
   }
 
   return (
     <form onSubmit={onSubmit} className="mx-auto mt-10 max-w-sm space-y-4 rounded-lg border bg-card p-6">
       <h1 className="text-xl font-semibold">Entrar no Controle de Viagens</h1>
-      <p className="text-sm text-muted-foreground">Acesso exclusivo para a administração.</p>
+      <p className="text-sm text-muted-foreground">Administração pelo CNPJ da ZAZ. Equipe pelo CPF ou CNPJ cadastrado.</p>
       <div>
-        <label htmlFor="acesso-cpf" className="text-sm font-medium">CPF</label>
-        <Input id="acesso-cpf" className="mt-1" autoComplete="username" inputMode="numeric" required
-          value={cpf} onChange={(event) => setCpf(formatCpf(event.target.value))} placeholder="000.000.000-00" />
+        <label htmlFor="acesso-documento" className="text-sm font-medium">CPF ou CNPJ</label>
+        <Input id="acesso-documento" className="mt-1" autoComplete="username" autoCapitalize="characters" required
+          value={documento} onChange={(event) => setDocumento(event.target.value.toUpperCase().replace(/[^A-Z0-9./-]/g, ""))} maxLength={18} />
       </div>
       <div>
-        <label htmlFor="acesso-senha" className="text-sm font-medium">Senha do administrador</label>
+        <label htmlFor="acesso-senha" className="text-sm font-medium">Senha</label>
         <Input id="acesso-senha" className="mt-1" type="password" autoComplete="current-password" required
           maxLength={128} value={senha} onChange={(event) => setSenha(event.target.value)} />
       </div>

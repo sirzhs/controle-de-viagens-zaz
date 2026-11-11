@@ -1,4 +1,4 @@
-import { usePapel } from "@/lib/acesso-client";
+import { usePapel, usePermissao } from "@/lib/acesso-client";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronLeft, Loader2, Trash2 } from "lucide-react";
@@ -20,10 +20,11 @@ export const Route = createFileRoute("/_authenticated/viagens/$id")({
 
 function EditarViagem() {
   const admin = usePapel() === "admin";
+  const visualizar = usePermissao("visualizar");
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["viagens", id, admin], queryFn: () => getViagem(id) });
+  const q = useQuery({ queryKey: ["viagens", id, admin], queryFn: () => getViagem(id), enabled: visualizar });
   const exclusao = useMutation({
     mutationFn: () => deleteViagem(id),
     onSuccess: async () => {
@@ -40,6 +41,7 @@ function EditarViagem() {
     </Link>
   );
 
+  if (!visualizar) return <div>{back}<p>Você não tem permissão para visualizar viagens.</p></div>;
   if (q.isPending)
     return <div>{back}<div className="flex items-center gap-2 py-16 text-muted-foreground"><Loader2 className="size-5 animate-spin" /> Carregando viagem…</div></div>;
   if (q.isError || !q.data)

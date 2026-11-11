@@ -1,8 +1,12 @@
 import type { ViagensDb } from "./viagens-store.ts";
+import { normalizarDocumento, permissoesValidas, type Permissao } from "./equipe.ts";
 import { isForeignRequest, readJson } from "./request-security.ts";
 
-export type Papel = "admin";
+export type Papel = "admin" | "equipe";
+export type Sessao = { papel: Papel; permissoes: Permissao[] };
 export type Credenciais = {
+  ADMIN_CNPJ?: string | undefined;
+  EQUIPE_PEPPER?: string | undefined;
   ADMIN_CPF?: string | undefined;
   ADMIN_PIN?: string | undefined;
   ADMIN_PASSWORD?: string | undefined;
@@ -18,7 +22,8 @@ const maxAttemptsPerIp = 6;
 const maxAdminAttempts = 30;
 const windowMs = 15 * 60 * 1000;
 const sessionTtl = 30 * 60;
-const cpfDigits = (value: string) => value.replace(/\D/g, "");
+export const adminDocumento = (config: Credenciais) =>
+  normalizarDocumento(config.ADMIN_CNPJ ?? config.ADMIN_CPF);
 
 export async function digest(value: string) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -38,7 +43,7 @@ async function derive(password: string, salt: string, pepper: string) {
   return hex(new Uint8Array(bits));
 }
 
-async function hashPassword(password: string, pepper: string) {
+export async function hashPassword(password: string, pepper: string) {
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
   return salt + ":" + await derive(password, salt, pepper);
 }
@@ -86,24 +91,40 @@ function cookie(request: Request, token: string, age: number) {
 
 function sessionDigest(token: string, credentials: Credenciais | null) {
   if (!credentials) return digest(token);
-  return digest(JSON.stringify(["viagens-session-v2", token, credentials.ADMIN_CPF, credentials.ADMIN_PASSWORD]));
+  return digest(JSON.stringify(["viagens-session-v2", token, (credentials.ADMIN_CNPJ ?? credentials.ADMIN_CPF), credentials.ADMIN_PASSWORD]));
 }
 
-async function sessionRole(request: Request, db: ViagensDb, owner: string, credentials: Credenciais | null) {
+function digestEquipe(token: string, pepper: string) {
+  return digest(JSON.stringify(["equipe-session-v1", token, pepper]));
+}
+
+async function sessaoAtual(request: Request, db: ViagensDb, owner: string, credentials: Credenciais | null, pepper?: string): Promise<Sessao | null> {
   const token = sessionToken(request);
   if (!token) return null;
-  const [row] = await db.all<{ role: Papel }>(
-    "SELECT role FROM viagem_sessions WHERE token_hash = ? AND owner_id = ? AND role = 'admin' AND expires_at > ?",
-    await sessionDigest(token, credentials), owner, String(Date.now()),
+  const now = String(Date.now());
+  const [admin] = await db.all(
+    "SELECT 1 FROM viagem_sessions WHERE token_hash = ? AND owner_id = ? AND role = 'admin' AND expires_at > ?",
+    await sessionDigest(token, credentials), owner, now,
   );
-  return row?.role ?? null;
+  if (admin) return { papel: "admin", permissoes: [] };
+  if (!pepper) return null;
+  const [team] = await db.all<{ permissoes: string }>(
+    `SELECT u.permissoes FROM viagem_equipe_sessoes s JOIN viagem_usuarios u
+        ON u.owner_id = s.owner_id AND u.documento = s.documento AND u.versao = s.versao
+     WHERE s.token_hash = ? AND s.owner_id = ? AND s.expires_at > ? AND u.ativo = 1`,
+    await digestEquipe(token, pepper), owner, now,
+  );
+  if (!team) return null;
+  const permissions: unknown = JSON.parse(team.permissoes);
+  return permissoesValidas(permissions) ? { papel: "equipe", permissoes: permissions } : null;
 }
 
-async function revoke(request: Request, db: ViagensDb, owner: string, credentials: Credenciais | null) {
+async function revoke(request: Request, db: ViagensDb, owner: string, credentials: Credenciais | null, pepper?: string) {
   const token = sessionToken(request);
   if (!token) return;
   await db.run("DELETE FROM viagem_sessions WHERE token_hash = ? AND owner_id = ?",
     await sessionDigest(token, credentials), owner);
+  if (pepper) await db.run("DELETE FROM viagem_equipe_sessoes WHERE token_hash = ? AND owner_id = ?", await digestEquipe(token, pepper), owner);
 }
 
 async function reserveAttempt(db: ViagensDb, key: string, now: number, max: number) {
@@ -125,7 +146,7 @@ export async function withAcesso(
   db: ViagensDb,
   owner: string,
   config: Credenciais,
-  next: (role: Papel) => Promise<Response>,
+  next: (session: Sessao) => Promise<Response>,
   direct: AcessoDireto | null = null,
   canSetup = false,
   independent = false,
@@ -133,34 +154,35 @@ export async function withAcesso(
   const url = new URL(request.url);
   const sessionCredentials = independent ? config : null;
   const adminPassword = config.ADMIN_PASSWORD;
+  const pepper = config.EQUIPE_PEPPER;
   if (independent && !strongPassword(adminPassword)) {
     return reply({ erro: "Configure a senha do administrador no servidor para habilitar o acesso." }, 503);
   }
   try {
     if (!["/api/acesso", "/api/acesso/configurar"].includes(url.pathname)) {
-      const role = await sessionRole(request, db, owner, sessionCredentials);
-      if (!role) return reply({ erro: "Entre para continuar." }, 401);
-      return await next(role);
+      const session = await sessaoAtual(request, db, owner, sessionCredentials, pepper);
+      if (!session) return reply({ erro: "Entre para continuar." }, 401);
+      return await next(session);
     }
     if (url.pathname === "/api/acesso" && request.method === "GET") {
-      const papel = await sessionRole(request, db, owner, sessionCredentials);
-      return reply({ papel, podeConfigurar: canSetup && papel === "admin" });
+      const session = await sessaoAtual(request, db, owner, sessionCredentials, pepper);
+      return reply({ papel: session?.papel ?? null, permissoes: session?.permissoes ?? [], podeConfigurar: canSetup && session?.papel === "admin" });
     }
     if (isForeignRequest(request)) {
       return reply({ erro: "Origem da operação inválida." }, 403);
     }
     if (url.pathname === "/api/acesso" && request.method === "DELETE") {
-      await revoke(request, db, owner, sessionCredentials);
+      await revoke(request, db, owner, sessionCredentials, pepper);
       return reply({ papel: null }, 200, { "Set-Cookie": cookie(request, "", 0) });
     }
     if (request.method !== "POST") return reply({ erro: "Operação indisponível." }, 405);
     const configuring = url.pathname === "/api/acesso/configurar";
-    if (configuring && (!canSetup || direct || await sessionRole(request, db, owner, sessionCredentials) !== "admin")) {
+    if (configuring && (!canSetup || direct || (await sessaoAtual(request, db, owner, sessionCredentials, pepper))?.papel !== "admin")) {
       return reply({ erro: "Configuração disponível apenas para a administração no acesso privado." }, 403);
     }
     const payload = await readJson(request, 1024);
     if (!payload.ok) return reply({ erro: "Formato de envio inválido." }, payload.status);
-    const input = payload.data as { cpf?: unknown; senha?: unknown; papel?: unknown; admin?: unknown } | null;
+    const input = payload.data as { cpf?: unknown; documento?: unknown; senha?: unknown; papel?: unknown; admin?: unknown } | null;
     if (configuring) {
       if (!strongPassword(input?.admin)) {
         return reply({ erro: "Use pelo menos 14 caracteres, com letras e números ou símbolos." }, 400);
@@ -177,27 +199,51 @@ export async function withAcesso(
     if (input?.papel !== undefined && input.papel !== "admin") {
       return reply({ erro: "Acesso exclusivo para a administração." }, 403);
     }
-    if (typeof input?.cpf !== "string") {
+    const documento = normalizarDocumento(input?.documento ?? input?.cpf);
+    if (!documento) {
       return reply({ erro: "Preencha os dados de acesso." }, 400);
     }
 
-    const adminCpf = cpfDigits(config.ADMIN_CPF ?? "");
-    if (adminCpf.length !== 11 || (!independent && !direct && !config.ADMIN_PIN)) {
+    const adminId = adminDocumento(config);
+    if (![11, 14].includes(adminId.length) || (!independent && !direct && !config.ADMIN_PIN)) {
       return reply({ erro: "O acesso ainda não foi configurado." }, 503);
     }
 
-    const permittedCpf = cpfDigits(input.cpf) === adminCpf;
+    const isAdmin = documento === adminId;
     const now = Date.now();
     const ip = independent ? request.headers.get("CF-Connecting-IP") : null;
     const attemptKey = ip ? owner + ":" + await digest(ip) : owner;
     let retryAfter = await reserveAttempt(db, attemptKey, now, maxAttemptsPerIp);
-    if (!retryAfter && independent && permittedCpf) {
+    if (!retryAfter && independent && isAdmin) {
       retryAfter = await reserveAttempt(db, `${owner}:login:admin`, now, maxAdminAttempts);
     }
     if (retryAfter) {
       return reply({ erro: "Muitas tentativas. Tente novamente mais tarde." }, 429, { "Retry-After": String(retryAfter) });
     }
-    const password = typeof input.senha === "string" && input.senha.length <= 128 ? input.senha : "";
+    const password = typeof input?.senha === "string" && input.senha.length <= 128 ? input.senha : "";
+    if (!isAdmin && pepper && input?.papel === undefined && [11, 14].includes(documento.length)) {
+      const [user] = await db.all<{ senha_hash: string; versao: string; permissoes: string }>(
+        "SELECT senha_hash, versao, permissoes FROM viagem_usuarios WHERE owner_id = ? AND documento = ? AND ativo = 1",
+        owner, documento,
+      );
+      if (user) retryAfter = await reserveAttempt(db, `${owner}:login:equipe:${await digest(user.versao)}`, now, maxAdminAttempts);
+      if (retryAfter) return reply({ erro: "Muitas tentativas. Tente novamente mais tarde." }, 429, { "Retry-After": String(retryAfter) });
+      const dummy = "0".repeat(32) + ":" + "0".repeat(64);
+      if (await matchesPassword(password, user?.senha_hash ?? dummy, pepper) && user) {
+        const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+        await revoke(request, db, owner, sessionCredentials, pepper);
+        await db.run("DELETE FROM viagem_equipe_sessoes WHERE expires_at <= ?", String(now));
+        const created = await db.run(
+          `INSERT INTO viagem_equipe_sessoes (token_hash, owner_id, documento, versao, expires_at)
+           SELECT ?, owner_id, documento, versao, ? FROM viagem_usuarios
+           WHERE owner_id = ? AND documento = ? AND ativo = 1 AND versao = ?`,
+          await digestEquipe(token, pepper), String(now + sessionTtl * 1000), owner, documento, user.versao,
+        );
+        if (created) return reply({ papel: "equipe", permissoes: JSON.parse(user.permissoes) }, 200,
+          { "Set-Cookie": cookie(request, token, sessionTtl) });
+      }
+      return reply({ erro: "Dados de acesso inválidos." }, 401);
+    }
     if (direct && !config.ACESSO_PEPPER) return reply({ erro: "A configuração do servidor está incompleta." }, 503);
     let matches: boolean;
     if (independent) {
@@ -211,15 +257,15 @@ export async function withAcesso(
     } else {
       matches = password === config.ADMIN_PIN;
     }
-    const valid = permittedCpf && matches;
+    const valid = isAdmin && matches;
     if (!valid) return reply({ erro: "Dados de acesso inválidos." }, 401);
 
-    await revoke(request, db, owner, sessionCredentials);
+    await revoke(request, db, owner, sessionCredentials, pepper);
     await db.run("DELETE FROM viagem_sessions WHERE owner_id = ? AND expires_at <= ?", owner, String(now));
     const token = hex(crypto.getRandomValues(new Uint8Array(32)));
     await db.run("INSERT INTO viagem_sessions (token_hash, owner_id, role, expires_at) VALUES (?, ?, 'admin', ?)",
       await sessionDigest(token, sessionCredentials), owner, String(now + sessionTtl * 1000));
-    return reply({ papel: "admin", podeConfigurar: canSetup }, 200, { "Set-Cookie": cookie(request, token, sessionTtl) });
+    return reply({ papel: "admin", permissoes: [], podeConfigurar: canSetup }, 200, { "Set-Cookie": cookie(request, token, sessionTtl) });
   } catch {
     return reply({ erro: "Não foi possível verificar o acesso. Tente novamente." }, 500);
   }

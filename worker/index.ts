@@ -1,9 +1,10 @@
-import { withAcesso, type Credenciais } from "../src/lib/acesso.ts";
+import { adminDocumento, withAcesso, type Credenciais } from "../src/lib/acesso.ts";
 import { viagensApi, type ViagensDb } from "../src/lib/viagens-store.ts";
 import {
   consultaCompartilhadaPath,
   consultarCompartilhamento,
 } from "../src/lib/compartilhamentos.ts";
+import { equipeApi } from "../src/lib/equipe-store.ts";
 import assets from "./assets.generated.json";
 
 interface D1Statement {
@@ -65,7 +66,9 @@ async function handle(request: Request, env: Environment): Promise<Response> {
       db,
       owner,
       env,
-      (role) => viagensApi(request, db, owner, role === "admin"),
+      ({ papel, permissoes }) => pathname === "/api/usuarios" || pathname.startsWith("/api/usuarios/")
+        ? equipeApi(request, db, owner, papel === "admin", adminDocumento(env), env.EQUIPE_PEPPER)
+        : viagensApi(request, db, owner, papel === "admin", permissoes),
       null,
       false,
       true,

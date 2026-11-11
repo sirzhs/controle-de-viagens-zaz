@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as CompartilharRouteImport } from './routes/compartilhar'
+import { Route as AuthenticatedUsuariosRouteImport } from './routes/_authenticated/usuarios'
 import { Route as AuthenticatedViagensIndexRouteImport } from './routes/_authenticated/viagens.index'
 import { Route as AuthenticatedViagensIdRouteImport } from './routes/_authenticated/viagens.$id'
 import { Route as AuthenticatedViagensNovaRouteImport } from './routes/_authenticated/viagens.nova'
@@ -29,6 +30,11 @@ const CompartilharRoute = CompartilharRouteImport.update({
   id: '/compartilhar',
   path: '/compartilhar',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedUsuariosRoute = AuthenticatedUsuariosRouteImport.update({
+  id: '/usuarios',
+  path: '/usuarios',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedViagensIndexRoute =
   AuthenticatedViagensIndexRouteImport.update({
@@ -51,6 +57,7 @@ const AuthenticatedViagensNovaRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/compartilhar': typeof CompartilharRoute
+  '/usuarios': typeof AuthenticatedUsuariosRoute
   '/viagens/$id': typeof AuthenticatedViagensIdRoute
   '/viagens/nova': typeof AuthenticatedViagensNovaRoute
   '/viagens/': typeof AuthenticatedViagensIndexRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/compartilhar': typeof CompartilharRoute
+  '/usuarios': typeof AuthenticatedUsuariosRoute
   '/viagens/$id': typeof AuthenticatedViagensIdRoute
   '/viagens/nova': typeof AuthenticatedViagensNovaRoute
   '/viagens': typeof AuthenticatedViagensIndexRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/compartilhar': typeof CompartilharRoute
+  '/_authenticated/usuarios': typeof AuthenticatedUsuariosRoute
   '/_authenticated/viagens/$id': typeof AuthenticatedViagensIdRoute
   '/_authenticated/viagens/nova': typeof AuthenticatedViagensNovaRoute
   '/_authenticated/viagens/': typeof AuthenticatedViagensIndexRoute
@@ -74,14 +83,26 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/compartilhar' | '/viagens/$id' | '/viagens/nova' | '/viagens/'
+    | '/'
+    | '/compartilhar'
+    | '/usuarios'
+    | '/viagens/$id'
+    | '/viagens/nova'
+    | '/viagens/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/compartilhar' | '/viagens/$id' | '/viagens/nova' | '/viagens'
+  to:
+    | '/'
+    | '/compartilhar'
+    | '/usuarios'
+    | '/viagens/$id'
+    | '/viagens/nova'
+    | '/viagens'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/compartilhar'
+    | '/_authenticated/usuarios'
     | '/_authenticated/viagens/$id'
     | '/_authenticated/viagens/nova'
     | '/_authenticated/viagens/'
@@ -116,6 +137,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CompartilharRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/usuarios': {
+      id: '/_authenticated/usuarios'
+      path: '/usuarios'
+      fullPath: '/usuarios'
+      preLoaderRoute: typeof AuthenticatedUsuariosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/viagens/': {
       id: '/_authenticated/viagens/'
       path: '/viagens'
@@ -141,12 +169,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedUsuariosRoute: typeof AuthenticatedUsuariosRoute
   AuthenticatedViagensIdRoute: typeof AuthenticatedViagensIdRoute
   AuthenticatedViagensNovaRoute: typeof AuthenticatedViagensNovaRoute
   AuthenticatedViagensIndexRoute: typeof AuthenticatedViagensIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedUsuariosRoute: AuthenticatedUsuariosRoute,
   AuthenticatedViagensIdRoute: AuthenticatedViagensIdRoute,
   AuthenticatedViagensNovaRoute: AuthenticatedViagensNovaRoute,
   AuthenticatedViagensIndexRoute: AuthenticatedViagensIndexRoute,

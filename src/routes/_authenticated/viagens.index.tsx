@@ -1,4 +1,4 @@
-import { usePapel } from "@/lib/acesso-client";
+import { usePapel, usePermissao } from "@/lib/acesso-client";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,9 +19,12 @@ const sel = "h-10 rounded-md border border-input bg-card px-2 text-sm";
 
 function Lista() {
   const admin = usePapel() === "admin";
+  const visualizar = usePermissao("visualizar");
+  const cadastrar = usePermissao("cadastrar");
+  const atualizarStatus = usePermissao("atualizar_status");
   const qc = useQueryClient();
   const [exportando, setExportando] = useState<"pdf" | "xlsx" | null>(null);
-  const q = useQuery({ queryKey: ["viagens"], queryFn: listViagens });
+  const q = useQuery({ queryKey: ["viagens"], queryFn: listViagens, enabled: visualizar });
   const [f, setF] = useState({ q: "", de: "", ate: "", modal: "", status: "", origem: "", base: "" });
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
 
@@ -61,6 +64,14 @@ function Lista() {
     }
   }
 
+  if (!visualizar) return (
+    <section className="space-y-3">
+      <h1 className="text-xl font-semibold">Viagens</h1>
+      <p className="text-sm text-muted-foreground">Seu acesso atual não permite visualizar a lista de viagens.</p>
+      {cadastrar && <Button asChild><Link to="/viagens/nova">Nova viagem</Link></Button>}
+    </section>
+  );
+
   const counts = STATUS_VIAGEM.map((s) => [s, (q.data ?? []).filter((r) => r.status_viagem === s).length] as const);
 
   return (
@@ -68,14 +79,14 @@ function Lista() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Viagens</h1>
         <div className="flex flex-wrap items-center gap-2">
-          {(["pdf", "xlsx"] as const).map((formato) => (
+          {admin && (["pdf", "xlsx"] as const).map((formato) => (
             <Button key={formato} type="button" variant="outline"
               disabled={rows.length === 0 || exportando !== null} onClick={() => exportar(formato)}>
               {exportando === formato ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
               {formato === "pdf" ? "Exportar PDF" : "Exportar Excel (.xlsx)"}
             </Button>
           ))}
-          {admin && <Button asChild><Link to="/viagens/nova"><Plus className="size-4" /> Nova viagem</Link></Button>}
+          {cadastrar && <Button asChild><Link to="/viagens/nova"><Plus className="size-4" /> Nova viagem</Link></Button>}
         </div>
       </div>
 
@@ -131,7 +142,7 @@ function Lista() {
                 </Link>
                 <div className="flex items-center gap-2">
                   <StatusBadge value={r.status_ciot} className="hidden sm:inline-flex" />
-                  {admin ? <select aria-label={`Status da viagem MC ${r.mc}`} className={sel} value={r.status_viagem} onChange={(e) => changeStatus(r, e.target.value as Viagem["status_viagem"])}>
+                  {atualizarStatus ? <select aria-label={`Status da viagem MC ${r.mc}`} className={sel} value={r.status_viagem} onChange={(e) => changeStatus(r, e.target.value as Viagem["status_viagem"])}>
                     {STATUS_VIAGEM.map((s) => <option key={s}>{s}</option>)}
                   </select> : <StatusBadge value={r.status_viagem} />}
                 </div>

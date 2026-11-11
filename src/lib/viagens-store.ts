@@ -1,3 +1,4 @@
+import type { Permissao } from "./equipe.ts";
 import { isForeignRequest, readJson } from "./request-security.ts";
 import { gerenciarCompartilhamento } from "./compartilhamentos.ts";
 import { STATUS_VIAGEM, maskCpfForList, toRow, viagemSchema } from "./viagens.ts";
@@ -22,7 +23,7 @@ function reply(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-export async function viagensApi(request: Request, db: ViagensDb, owner: string | null, admin: boolean) {
+export async function viagensApi(request: Request, db: ViagensDb, owner: string | null, admin: boolean, permissoes: Permissao[] = []) {
   if (!owner) return reply({ erro: "Acesso restrito." }, 401);
   const url = new URL(request.url);
   const route = /^\/api\/viagens(?:\/([a-f0-9-]{36})(\/compartilhamento)?)?$/.exec(url.pathname);
@@ -40,6 +41,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       return await gerenciarCompartilhamento(request, db, owner, id);
     }
     if (method === "GET") {
+      if (!admin && !permissoes.includes("visualizar")) return reply({ erro: "Você não tem permissão para visualizar viagens." }, 403);
       if (id) {
         const [trip] = await db.all<Stored>(
           `SELECT ${columns} FROM viagens WHERE owner_id = ? AND id = ?`, owner, id,
@@ -67,6 +69,10 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       if (!admin) return reply({ erro: "Somente administradores podem excluir viagens." }, 403);
       await db.run("DELETE FROM viagens WHERE owner_id = ? AND id = ?", owner, id);
       return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+    }
+    if (!admin && !((method === "POST" && permissoes.includes("cadastrar")) ||
+      (method === "PATCH" && permissoes.includes("visualizar") && permissoes.includes("atualizar_status")))) {
+      return reply({ erro: "Você não tem permissão para esta operação." }, 403);
     }
     const payload = await readJson(request, 16_384);
     if (!payload.ok) {
