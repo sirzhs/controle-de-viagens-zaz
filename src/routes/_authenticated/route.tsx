@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DatabaseBackup, LogOut, Truck, UsersRound } from "lucide-react";
+import { DatabaseBackup, LogOut, UsersRound } from "lucide-react";
+import logoZaz from "@/assets/logo-zaz.webp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { acesso, AcessoContext } from "@/lib/acesso-client";
@@ -40,7 +41,7 @@ function Layout() {
       <header className="sticky top-0 z-30 border-b border-slate-700/60 bg-slate-950 text-white">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
           <Link to="/viagens" className="flex min-w-0 items-center gap-2 rounded-md font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-300 text-slate-950"><Truck className="size-5" aria-hidden="true" /></span>
+            <img src={logoZaz} alt="" width={40} height={40} className="size-10 shrink-0 rounded-lg bg-white object-contain p-0.5" />
             <span className="truncate">Controle de Viagens <span className="text-teal-200">ZAZ</span></span>
           </Link>
           {role && (
@@ -96,7 +97,7 @@ function Entrar({ busy, submit }: {
 
   return (
     <form onSubmit={onSubmit} className="mx-auto mt-8 max-w-md space-y-4 rounded-2xl border bg-card p-6 shadow-sm sm:mt-12 sm:p-8">
-      <span className="inline-flex rounded-xl bg-primary/10 p-3 text-primary"><Truck className="size-6" aria-hidden="true" /></span>
+      <img src={logoZaz} alt="ZAZ Logística" width={88} height={88} className="size-22 rounded-xl bg-white object-contain" />
       <h1 className="text-2xl font-semibold tracking-tight">Entrar no Controle de Viagens</h1>
       <p className="text-sm text-muted-foreground">Administração pelo CNPJ da ZAZ. Equipe pelo CPF ou CNPJ cadastrado.</p>
       <div>
