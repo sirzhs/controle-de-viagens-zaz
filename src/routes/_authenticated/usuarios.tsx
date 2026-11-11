@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -35,7 +35,12 @@ function UsuariosRoute() {
 function PainelUsuarios() {
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ["usuarios"], queryFn: listarUsuarios });
-  const refresh = () => qc.invalidateQueries({ queryKey: ["usuarios"] });
+  const navigate = useNavigate();
+  async function refresh() {
+    await qc.invalidateQueries({ queryKey: ["usuarios"] });
+    await qc.invalidateQueries({ queryKey: ["viagens"] });
+    await navigate({ to: "/viagens", replace: true, resetScroll: true });
+  }
 
   return (
     <div className="space-y-5">

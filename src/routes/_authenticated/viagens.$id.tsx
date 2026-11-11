@@ -36,6 +36,11 @@ function EditarViagem() {
     },
   });
 
+  async function voltarInicio() {
+    await qc.invalidateQueries({ queryKey: ["viagens"] });
+    await navigate({ to: "/viagens", replace: true, resetScroll: true });
+  }
+
   const back = (
     <Link to="/viagens" className="mb-2 inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
       <ChevronLeft className="size-4" /> Viagens
@@ -100,7 +105,7 @@ function EditarViagem() {
           </AlertDialog>
         )}
       </div>
-      <AcompanhamentoViagem key={q.data.updated_at} viagem={q.data} />
+      <AcompanhamentoViagem key={q.data.updated_at} viagem={q.data} onSaved={voltarInicio} />
       <ViagemFormView
         key={q.data.updated_at}
         readOnly={!admin}
@@ -110,7 +115,7 @@ function EditarViagem() {
         onCancel={() => navigate({ to: "/viagens" })}
         onSubmit={async (v) => {
           await updateViagem(id, v, q.data!.updated_at);
-          await qc.invalidateQueries({ queryKey: ["viagens"] });
+          await voltarInicio();
           toast.success("Alterações salvas.");
         }}
       />

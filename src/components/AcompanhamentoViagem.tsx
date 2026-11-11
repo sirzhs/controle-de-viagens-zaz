@@ -12,7 +12,7 @@ import { formatDateBR, STATUS_VIAGEM } from "@/lib/viagens";
 import { atualizarAndamento, type AtualizacaoAndamento, type Viagem } from "@/lib/viagens-api";
 import { useAgora } from "@/hooks/use-agora";
 
-export function AcompanhamentoViagem({ viagem }: { viagem: Viagem }) {
+export function AcompanhamentoViagem({ viagem, onSaved }: { viagem: Viagem; onSaved: () => Promise<void> }) {
   const agora = useAgora();
   const admin = usePapel() === "admin";
   const podeAtualizar = usePermissao("atualizar_status");
@@ -34,7 +34,7 @@ export function AcompanhamentoViagem({ viagem }: { viagem: Viagem }) {
       atualizarAndamento(viagem.id, { ...input, operacao_id: crypto.randomUUID() }),
     onSuccess: async () => {
       setObservacao("");
-      await qc.invalidateQueries({ queryKey: ["viagens"] });
+      await onSaved();
       toast.success("Acompanhamento atualizado.");
     },
     onError: (error) => {

@@ -20,7 +20,7 @@ it("mantém o contador e permite percorrer dias anteriores e previstos", () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <AcessoContext.Provider value={{ papel: "equipe", permissoes: ["visualizar"] }}>
-        <AcompanhamentoViagem viagem={viagem} />
+        <AcompanhamentoViagem viagem={viagem} onSaved={async () => {}} />
       </AcessoContext.Provider>
     </QueryClientProvider>,
   );

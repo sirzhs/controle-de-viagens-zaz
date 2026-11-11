@@ -51,6 +51,7 @@ function Lista() {
     try {
       await updateViagem(r.id, { status_viagem: status });
       await qc.invalidateQueries({ queryKey: ["viagens"] });
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
       toast.success(`MC ${r.mc}: ${status}`);
     } catch (e) {
       toast.error((e as Error).message);

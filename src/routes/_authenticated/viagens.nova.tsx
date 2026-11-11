@@ -16,7 +16,6 @@ function NovaViagem() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const cadastrar = usePermissao("cadastrar");
-  const visualizar = usePermissao("visualizar");
   if (!cadastrar) return <p>Você não tem permissão para cadastrar viagens. <Link className="underline" to="/viagens">Voltar ao painel</Link></p>;
   return (
     <div>
@@ -29,11 +28,10 @@ function NovaViagem() {
         submitLabel="Salvar viagem"
         onCancel={() => navigate({ to: "/viagens" })}
         onSubmit={async (v) => {
-          const { id } = await createViagem(v);
+          await createViagem(v);
           await qc.invalidateQueries({ queryKey: ["viagens"] });
           toast.success("Viagem cadastrada.");
-          if (visualizar) await navigate({ to: "/viagens/$id", params: { id } });
-          else await navigate({ to: "/viagens" });
+          await navigate({ to: "/viagens", replace: true, resetScroll: true });
         }}
       />
     </div>
