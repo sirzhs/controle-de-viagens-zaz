@@ -21,7 +21,7 @@ export type AcessoDireto = {
 const maxAttemptsPerIp = 6;
 const maxAdminAttempts = 30;
 const windowMs = 15 * 60 * 1000;
-const sessionTtl = 30 * 60;
+const sessionTtl = 60 * 60;
 export const adminDocumento = (config: Credenciais) =>
   normalizarDocumento(config.ADMIN_CNPJ ?? config.ADMIN_CPF);
 
