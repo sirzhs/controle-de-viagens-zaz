@@ -27,7 +27,7 @@ function Lista() {
   const cadastrar = usePermissao("cadastrar");
   const atualizarStatus = usePermissao("atualizar_status");
   const qc = useQueryClient();
-  const [exportando, setExportando] = useState<"pdf" | "xlsx" | "todas" | null>(null);
+  const [exportando, setExportando] = useState<"pdf" | "xlsx" | null>(null);
   const q = useQuery({ queryKey: ["viagens"], queryFn: listViagens, enabled: visualizar, refetchInterval: 60_000 });
   const [f, setF] = useState({ q: "", de: "", ate: "", modal: "", status: "", origem: "", base: "", situacao: "" });
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
@@ -58,12 +58,11 @@ function Lista() {
     }
   };
 
-  async function exportar(formato: "pdf" | "xlsx" | "todas") {
+  async function exportar(formato: "pdf" | "xlsx") {
     setExportando(formato);
     try {
       const { exportarViagens } = await import("@/lib/viagens-export");
-      if (formato === "todas") await exportarViagens(await listViagens(), "xlsx", "viagens-completo");
-      else await exportarViagens(rows, formato);
+      await exportarViagens(rows, formato);
     } catch {
       toast.error(`Não foi possível exportar em ${formato === "pdf" ? "PDF" : "Excel"}.`);
     } finally {
@@ -99,11 +98,6 @@ function Lista() {
               {formato === "pdf" ? "Exportar PDF" : "Exportar Excel (.xlsx)"}
             </Button>
           ))}
-          {admin && <Button type="button" variant="outline"
-            disabled={!q.data || exportando !== null} onClick={() => exportar("todas")}>
-            {exportando === "todas" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-            Excel de todas as viagens
-          </Button>}
           {cadastrar && <Button asChild><Link to="/viagens/nova"><Plus className="size-4" /> Nova viagem</Link></Button>}
         </div>
       </div>
