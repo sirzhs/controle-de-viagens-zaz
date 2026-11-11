@@ -12,7 +12,7 @@ import { andamento } from "@/lib/acompanhamento";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/StatusBadge";
 import { listViagens, updateViagem, type Viagem } from "@/lib/viagens-api";
-import { MODAIS, STATUS_VIAGEM, UFS, formatDateBR, formatPlaca, rotuloTipoMc, temDoisDocumentos } from "@/lib/viagens";
+import { BASES, MODAIS, STATUS_VIAGEM, UFS, formatDateBR, formatPlaca, rotuloTipoMc, temDoisDocumentos } from "@/lib/viagens";
 
 export const Route = createFileRoute("/_authenticated/viagens/")({
   head: () => ({ meta: [{ title: "Viagens · Controle de Viagens" }, { name: "robots", content: "noindex" }] }),
@@ -49,6 +49,14 @@ function Lista() {
   const [f, setF] = useState(filtrosIniciais);
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
 
+  const bases = useMemo(() => {
+    const cadastradas = new Set(BASES);
+    for (const { base } of q.data ?? []) {
+      if (base) cadastradas.add(base);
+    }
+    return [...cadastradas];
+  }, [q.data]);
+
   const rows = useMemo(() => {
     const t = f.q.trim().toUpperCase().replace(/-/g, "");
     return (q.data ?? []).filter((r) => {
@@ -59,7 +67,7 @@ function Lista() {
       if (f.modal && r.modal !== f.modal) return false;
       if (f.status && r.status_viagem !== f.status) return false;
       if (f.origem && r.via_uf !== f.origem) return false;
-      if (f.base && !(r.base ?? "").toLowerCase().includes(f.base.toLowerCase())) return false;
+      if (f.base && r.base !== f.base) return false;
       return true;
     });
   }, [q.data, f, agora]);
@@ -172,7 +180,11 @@ function Lista() {
           <select aria-label="Origem" className={sel} value={f.origem} onChange={(e) => set("origem", e.target.value)}>
             <option value="">Toda origem</option>{UFS.map((m) => <option key={m}>{m}</option>)}
           </select>
-          <Input aria-label="Base" placeholder="Base" className="h-10 rounded-lg" value={f.base} onChange={(e) => set("base", e.target.value)} />
+          <select aria-label="Base" className={sel} value={f.base} onChange={(e) => set("base", e.target.value)}>
+            <option value="">Todas as bases</option>
+            {bases.map((base) => <option key={base}>{base}</option>)}
+            {f.base && !bases.includes(f.base) && <option value={f.base}>{f.base}</option>}
+          </select>
         </div>
       </section>
 

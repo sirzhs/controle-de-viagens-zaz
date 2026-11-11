@@ -7,6 +7,18 @@ export const UFS = [
 ] as const;
 export type UF = (typeof UFS)[number];
 
+export const BASES: readonly string[] = [
+  "ZAZ LOGÍSTICA E - MANAUS",
+  "ZAZ TRANSPORTES E - GUARULHOS",
+  "ZAZ TRANSPORTES E - JABOATAO DOS GUARARAPES",
+  "ZAZ TRANSPORTES E - APARECIDA DE GOIANIA",
+  "ZAZ TRANSPORTES E - ARAQUARI",
+  "ZAZ TRANSPORTES E - FEIRA DE SANTANA",
+  "ZAZ TRANSPORTES E - BELEM",
+  "ZAZ TRANSPORTES E - PORTO VELHO",
+  "ZAZ TRANSPORTES E - MACAPA",
+];
+
 export const TIPOS_MC = ["Coleta", "Viagem", "Entrega"] as const;
 
 export function rotuloTipoMc(tipo: (typeof TIPOS_MC)[number]) {

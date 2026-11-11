@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TrechoPicker } from "@/components/TrechoPicker";
 import {
-  MODAIS, STATUS_CIOT, STATUS_VIAGEM, TIPOS_MC, TIPOS_MOTORISTA, formatCpf, rotuloTipoMc, temDoisDocumentos, validarDocumentosDuplos, viagemSchema,
+  BASES, MODAIS, STATUS_CIOT, STATUS_VIAGEM, TIPOS_MC, TIPOS_MOTORISTA, formatCpf, rotuloTipoMc, temDoisDocumentos, validarDocumentosDuplos, viagemSchema,
   type UF, type ViagemForm,
 } from "@/lib/viagens";
 import { z } from "zod";
@@ -140,7 +140,14 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
           {txt("mdf", { placeholder: "Ex.: 12345/54321", className: "font-mono" })}
           {temDoisDocumentos(v.mdf) && <p className="mt-1 text-xs text-muted-foreground">2 MDF identificados</p>}
         </Field>
-        <Field id="base" label="Base" error={errors.base}>{txt("base")}</Field>
+        <Field id="base" label="Base" error={errors.base}>
+          <select id="base" className={selectCls} value={v.base ?? ""} onChange={(e) => set("base", e.target.value)}
+            aria-invalid={!!errors.base} aria-describedby={errors.base ? "base-err" : undefined}>
+            <option value="">Selecione a base</option>
+            {initial.base && !BASES.includes(initial.base) && <option value={initial.base}>{initial.base}</option>}
+            {BASES.map((base) => <option key={base}>{base}</option>)}
+          </select>
+        </Field>
       </Section>
 
       <Section title="Veículo e motorista">
