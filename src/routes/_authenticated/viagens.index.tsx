@@ -2,7 +2,7 @@ import { usePapel, usePermissao } from "@/lib/acesso-client";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Download, Loader2, Plus, Search } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, Clock3, FileSpreadsheet, FileText, Hourglass, Loader2, Plus, Route as RouteIcon, Search, SlidersHorizontal, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,15 @@ export const Route = createFileRoute("/_authenticated/viagens/")({
   component: Lista,
 });
 
-const sel = "h-10 rounded-md border border-input bg-card px-2 text-sm";
+const sel = "h-10 min-w-0 rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const filtrosIniciais = { q: "", de: "", ate: "", modal: "", status: "", origem: "", base: "", situacao: "" };
+
+const situacoes = [
+  { valor: "no_prazo", nome: "Iniciadas no prazo", icone: Truck, cor: "bg-emerald-100 text-emerald-800" },
+  { valor: "atrasada", nome: "Atrasadas", icone: Clock3, cor: "bg-rose-100 text-rose-800" },
+  { valor: "finalizada", nome: "Finalizadas", icone: CheckCircle2, cor: "bg-blue-100 text-blue-800" },
+  { valor: "aguardando", nome: "Aguardando início", icone: Hourglass, cor: "bg-amber-100 text-amber-900" },
+];
 
 function Lista() {
   const agora = useAgora();
@@ -29,7 +37,7 @@ function Lista() {
   const qc = useQueryClient();
   const [exportando, setExportando] = useState<"pdf" | "xlsx" | null>(null);
   const q = useQuery({ queryKey: ["viagens"], queryFn: listViagens, enabled: visualizar, refetchInterval: 60_000 });
-  const [f, setF] = useState({ q: "", de: "", ate: "", modal: "", status: "", origem: "", base: "", situacao: "" });
+  const [f, setF] = useState(filtrosIniciais);
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
 
   const rows = useMemo(() => {
@@ -78,71 +86,85 @@ function Lista() {
     </section>
   );
 
-  const situacoes = [
-    { valor: "no_prazo", nome: "Iniciadas no prazo", cor: "border-emerald-300" },
-    { valor: "atrasada", nome: "Atrasadas", cor: "border-red-300" },
-    { valor: "finalizada", nome: "Finalizadas", cor: "border-blue-300" },
-    { valor: "aguardando", nome: "Aguardando início", cor: "border-border" },
-  ];
   const counts = STATUS_VIAGEM.map((s) => [s, (q.data ?? []).filter((r) => r.status_viagem === s).length] as const);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Viagens</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {admin && (["pdf", "xlsx"] as const).map((formato) => (
-            <Button key={formato} type="button" variant="outline"
-              disabled={rows.length === 0 || exportando !== null} onClick={() => exportar(formato)}>
-              {exportando === formato ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-              {formato === "pdf" ? "Exportar PDF" : "Exportar Excel (.xlsx)"}
-            </Button>
-          ))}
-          {cadastrar && <Button asChild><Link to="/viagens/nova"><Plus className="size-4" /> Nova viagem</Link></Button>}
+    <div className="space-y-6">
+      <section className="viagens-banner relative isolate overflow-hidden rounded-2xl px-5 py-7 text-white shadow-sm sm:px-8 sm:py-9">
+        <div className="relative max-w-lg">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Controle de viagens</h1>
+          <p className="mt-2 max-w-xs text-sm leading-relaxed text-teal-50 sm:max-w-md sm:text-base">
+            Acompanhe rotas rodoviárias, aquaviárias e aéreas.
+          </p>
+          {cadastrar && <Button asChild className="mt-5 h-11 rounded-lg bg-amber-300 px-4 font-semibold text-slate-950 hover:bg-amber-200 focus-visible:ring-white">
+            <Link to="/viagens/nova"><Plus aria-hidden="true" /> Nova viagem</Link>
+          </Button>}
         </div>
-      </div>
+      </section>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {situacoes.map((item) => {
-          const count = (q.data ?? []).filter((viagem) => (!f.modal || viagem.modal === f.modal) && andamento(viagem, agora).situacao === item.valor).length;
-          return <button key={item.valor} type="button" onClick={() => set("situacao", f.situacao === item.valor ? "" : item.valor)}
-            className={`rounded-lg border bg-card p-3 text-left ${item.cor} ${f.situacao === item.valor ? "ring-2 ring-primary" : ""}`}
-            aria-pressed={f.situacao === item.valor}>
-            <p className="text-sm font-medium">{item.nome}</p>
-            <p className="mt-1 text-2xl font-semibold">{count}</p>
+      <section aria-label="Situação das viagens" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {situacoes.map(({ valor, nome, icone: Icon, cor }) => {
+          const count = (q.data ?? []).filter((viagem) => (!f.modal || viagem.modal === f.modal) && andamento(viagem, agora).situacao === valor).length;
+          return <button key={valor} type="button" onClick={() => set("situacao", f.situacao === valor ? "" : valor)}
+            className="flex min-w-0 cursor-pointer flex-col items-start gap-3 rounded-xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:bg-primary/5 sm:flex-row sm:items-center sm:p-4"
+            aria-pressed={f.situacao === valor}>
+            <span className={`rounded-lg p-2 ${cor}`}><Icon className="size-5" aria-hidden="true" /></span>
+            <span>
+              <span className="block text-xs font-medium text-muted-foreground sm:text-sm">{nome}</span>
+              <span className="block text-2xl font-semibold tabular-nums leading-tight">{q.data ? count : "—"}</span>
+            </span>
           </button>;
         })}
-      </div>
+      </section>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {counts.map(([s, n]) => (
-          <button key={s} type="button" onClick={() => set("status", f.status === s ? "" : s)}
-            className="rounded-lg border bg-card p-3 text-left aria-pressed:border-primary" aria-pressed={f.status === s}>
-            <StatusBadge value={s} />
-            <p className="mt-1 text-2xl font-semibold">{n}</p>
-          </button>
-        ))}
-      </div>
-
-      <div className="grid gap-2 rounded-lg border bg-card p-3 sm:grid-cols-3 lg:grid-cols-7">
-        <div className="relative sm:col-span-3 lg:col-span-2">
-          <Search className="absolute left-2.5 top-3 size-4 text-muted-foreground" aria-hidden />
-          <Input aria-label="Buscar" placeholder="MC, MDF, motorista ou placa" className="pl-8" value={f.q} onChange={(e) => set("q", e.target.value)} />
+      <section aria-label="Filtros e exportação" className="space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal className="size-4 text-primary" aria-hidden="true" /> Filtros e exportação</h2>
+          {admin && <div className="flex flex-wrap gap-2">
+            {(["pdf", "xlsx"] as const).map((formato) => {
+              const Icon = formato === "pdf" ? FileText : FileSpreadsheet;
+              return <Button key={formato} type="button" variant="outline" className="h-10 rounded-lg bg-card"
+                disabled={rows.length === 0 || exportando !== null} onClick={() => exportar(formato)}>
+                {exportando === formato ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Icon className={formato === "pdf" ? "text-rose-700" : "text-emerald-700"} aria-hidden="true" />}
+                {formato === "pdf" ? "Exportar PDF" : "Exportar Excel (.xlsx)"}
+              </Button>;
+            })}
+          </div>}
         </div>
-        <Input aria-label="Data inicial" type="date" value={f.de} onChange={(e) => set("de", e.target.value)} />
-        <Input aria-label="Data final" type="date" value={f.ate} onChange={(e) => set("ate", e.target.value)} />
-        <select aria-label="Modal" className={sel} value={f.modal} onChange={(e) => set("modal", e.target.value)}>
-          <option value="">Todos os modais</option>{MODAIS.map((m) => <option key={m}>{m}</option>)}
-        </select>
-        <select aria-label="Situação do prazo" className={sel} value={f.situacao} onChange={(e) => set("situacao", e.target.value)}>
-          <option value="">Todas as situações</option>
-          {situacoes.map((item) => <option key={item.valor} value={item.valor}>{item.nome}</option>)}
-          <option value="sem_prazo">Iniciadas sem prazo</option>
-        </select>
-        <select aria-label="Origem" className={sel} value={f.origem} onChange={(e) => set("origem", e.target.value)}>
-          <option value="">Toda origem</option>{UFS.map((m) => <option key={m}>{m}</option>)}
-        </select>
-        <Input aria-label="Base" placeholder="Base" value={f.base} onChange={(e) => set("base", e.target.value)} />
+        <div aria-label="Status da viagem" role="group" className="flex flex-wrap gap-2">
+          {counts.map(([s, n]) => (
+            <button key={s} type="button" onClick={() => set("status", f.status === s ? "" : s)}
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:bg-primary/5" aria-pressed={f.status === s}>
+              <StatusBadge value={s} />
+              <span className="text-xs font-semibold tabular-nums">{q.data ? n : "—"}</span>
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-7">
+          <div className="relative sm:col-span-3 lg:col-span-2">
+            <Search className="absolute left-2.5 top-3 size-4 text-muted-foreground" aria-hidden />
+            <Input aria-label="Buscar" placeholder="MC, MDF, motorista ou placa" className="h-10 rounded-lg pl-8" value={f.q} onChange={(e) => set("q", e.target.value)} />
+          </div>
+          <Input aria-label="Data inicial" type="date" className="h-10 min-w-0 rounded-lg" value={f.de} onChange={(e) => set("de", e.target.value)} />
+          <Input aria-label="Data final" type="date" className="h-10 min-w-0 rounded-lg" value={f.ate} onChange={(e) => set("ate", e.target.value)} />
+          <select aria-label="Modal" className={sel} value={f.modal} onChange={(e) => set("modal", e.target.value)}>
+            <option value="">Todos os modais</option>{MODAIS.map((m) => <option key={m}>{m}</option>)}
+          </select>
+          <select aria-label="Situação do prazo" className={sel} value={f.situacao} onChange={(e) => set("situacao", e.target.value)}>
+            <option value="">Todas as situações</option>
+            {situacoes.map((item) => <option key={item.valor} value={item.valor}>{item.nome}</option>)}
+            <option value="sem_prazo">Iniciadas sem prazo</option>
+          </select>
+          <select aria-label="Origem" className={sel} value={f.origem} onChange={(e) => set("origem", e.target.value)}>
+            <option value="">Toda origem</option>{UFS.map((m) => <option key={m}>{m}</option>)}
+          </select>
+          <Input aria-label="Base" placeholder="Base" className="h-10 rounded-lg" value={f.base} onChange={(e) => set("base", e.target.value)} />
+        </div>
+      </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold tracking-tight">Viagens registradas</h2>
+        {q.data && <p className="text-sm tabular-nums text-muted-foreground">{rows.length} de {q.data.length} viagens</p>}
       </div>
 
       {q.isPending ? (
@@ -155,17 +177,19 @@ function Lista() {
           <Button className="mt-4" variant="outline" onClick={() => q.refetch()}>Tentar novamente</Button>
         </div>
       ) : rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed bg-card p-10 text-center text-muted-foreground">
-          {q.data.length === 0 ? "Nenhuma viagem cadastrada ainda." : "Nenhuma viagem corresponde aos filtros."}
+        <div className="flex flex-col items-center rounded-2xl border border-dashed bg-card px-4 py-9 text-center">
+          <span className="rounded-xl bg-primary/10 p-3 text-primary"><RouteIcon className="size-6" aria-hidden="true" /></span>
+          <p className="mt-3 font-semibold">{q.data.length === 0 ? "Nenhuma viagem cadastrada" : "Nenhuma viagem corresponde aos filtros"}</p>
+          {q.data.length > 0 && <Button className="mt-4" type="button" variant="outline" onClick={() => setF(filtrosIniciais)}>Limpar filtros</Button>}
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {rows.map((r) => (
-            <li key={r.id} className={`rounded-lg border bg-card p-3 ${andamento(r, agora).situacao === "atrasada" ? "border-red-300" : andamento(r, agora).finalizada ? "border-blue-300" : r.inicio_em ? "border-emerald-300" : ""}`}>
+            <li key={r.id} className={`rounded-xl border bg-card p-4 shadow-sm ${andamento(r, agora).situacao === "atrasada" ? "border-red-300" : andamento(r, agora).finalizada ? "border-blue-300" : r.inicio_em ? "border-emerald-300" : ""}`}>
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-                <Link to="/viagens/$id" params={{ id: r.id }} className="min-w-0 flex-1">
+                <Link to="/viagens/$id" params={{ id: r.id }} className="group min-w-0 flex-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <div className="mb-2"><ModalBadge modal={r.modal} /></div>
-                  <p className="font-mono font-semibold text-primary">MC {r.mc} <span className="font-sans text-xs font-normal text-muted-foreground">· {rotuloTipoMc(r.tipo_mc)} · {formatDateBR(r.data)}</span></p>
+                  <p className="font-mono font-semibold text-primary group-hover:underline">MC {r.mc} <ArrowUpRight className="inline size-3.5 align-text-bottom" aria-hidden="true" /> <span className="font-sans text-xs font-normal text-muted-foreground">· {rotuloTipoMc(r.tipo_mc)} · {formatDateBR(r.data)}</span></p>
                   <p className="text-sm text-muted-foreground">MDF {r.mdf ?? "—"} · {formatPlaca(r.placa_cavalo)} / {formatPlaca(r.placa_carreta)}</p>
                   <p className="text-sm">{r.motorista_nome ?? "—"} <span className="font-mono text-xs text-muted-foreground">{r.motorista_cpf ?? "—"}</span></p>
                   <p className="font-mono text-xs text-muted-foreground">{r.modal} · {[r.via_uf, ...r.trecho].join(" → ")}{r.base ? ` · Base ${r.base}` : ""}</p>

@@ -89,7 +89,10 @@ async function handle(request: Request, env: Environment): Promise<Response> {
       ? undefined
       : files["/index.html"];
   if (!file) return new Response("Arquivo não encontrado.", { status: 404 });
-  return new Response(request.method === "HEAD" ? null : file.content, {
+  const content = request.method === "HEAD" ? null
+    : file.mime === "image/webp" ? Uint8Array.from(atob(file.content), (char) => char.charCodeAt(0))
+    : file.content;
+  return new Response(content, {
     headers: {
       "Content-Type": file.mime,
       "Cache-Control": "private, no-store",

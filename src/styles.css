@@ -190,3 +190,21 @@
   .uf-label { font: 600 11px var(--font-mono); fill: var(--color-foreground); pointer-events: none; }
   .uf-label[data-state="route"] { fill: var(--color-primary-foreground); }
 }
+
+.viagens-banner {
+  background-color: oklch(0.24 0.052 232);
+  background-image:
+    linear-gradient(90deg, oklch(0.24 0.052 232) 5%, oklch(0.24 0.052 232 / 0.95) 31%, oklch(0.24 0.052 232 / 0.12) 85%),
+    url("./assets/rotas-zaz.webp");
+  background-position: center, right center;
+  background-size: cover, max(53%, 350px) auto;
+  background-repeat: no-repeat;
+}
+
+@media (max-width: 40rem) {
+  .viagens-banner {
+    background-image:
+      linear-gradient(90deg, oklch(0.24 0.052 232 / 0.97) 10%, oklch(0.24 0.052 232 / 0.78) 70%, oklch(0.24 0.052 232 / 0.48)),
+      url("./assets/rotas-zaz.webp");
+  }
+}

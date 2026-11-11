@@ -7,6 +7,7 @@ const mime = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
+  ".webp": "image/webp",
 };
 const assets = {};
 for (const file of await readdir("dist", { recursive: true, withFileTypes: true })) {
@@ -14,7 +15,8 @@ for (const file of await readdir("dist", { recursive: true, withFileTypes: true 
   const extension = file.name.slice(file.name.lastIndexOf("."));
   if (!(extension in mime)) throw new Error(`Tipo de arquivo sem suporte: ${file.name}`);
   const path = join(file.parentPath, file.name);
-  assets[`/${path.slice(5)}`] = { mime: mime[extension], content: await readFile(path, "utf8") };
+  const encoding = extension === ".webp" ? "base64" : "utf8";
+  assets[`/${path.slice(5)}`] = { mime: mime[extension], content: await readFile(path, encoding) };
 }
 const temporaryAssets = "worker/assets.generated.json";
 await writeFile(temporaryAssets, JSON.stringify(assets));

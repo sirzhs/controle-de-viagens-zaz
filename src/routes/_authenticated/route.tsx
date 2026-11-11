@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Truck } from "lucide-react";
+import { DatabaseBackup, LogOut, Truck, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { acesso, AcessoContext } from "@/lib/acesso-client";
@@ -37,23 +37,31 @@ function Layout() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b bg-primary text-primary-foreground">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-          <Link to="/viagens" className="flex min-w-0 items-center gap-2 font-semibold">
-            <Truck className="size-5 shrink-0" aria-hidden /> <span className="truncate">Controle de Viagens</span>
+      <header className="sticky top-0 z-30 border-b border-slate-700/60 bg-slate-950 text-white">
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+          <Link to="/viagens" className="flex min-w-0 items-center gap-2 rounded-md font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-300 text-slate-950"><Truck className="size-5" aria-hidden="true" /></span>
+            <span className="truncate">Controle de Viagens <span className="text-teal-200">ZAZ</span></span>
           </Link>
           {role && (
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              {role === "admin" && <Link to="/usuarios" className="text-sm font-medium">Usuários</Link>}
-              {role === "admin" && <Link to="/backup" className="text-sm font-medium">Backup</Link>}
-              <span className="hidden text-xs sm:inline">{role === "admin" ? "Administração" : "Equipe"}</span>
-              <Button type="button" variant="secondary" size="sm" disabled={pending}
-                onClick={() => changeSession(() => acesso("DELETE"))}>Sair</Button>
-            </div>
+            <nav aria-label="Menu do sistema" className="flex flex-wrap items-center gap-1 sm:ml-auto">
+              {role === "admin" && <>
+                <Link to="/usuarios" activeProps={{ className: "bg-white/15" }}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300">
+                  <UsersRound className="size-4" aria-hidden="true" /> Usuários
+                </Link>
+                <Link to="/backup" activeProps={{ className: "bg-white/15" }}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300">
+                  <DatabaseBackup className="size-4" aria-hidden="true" /> Backup
+                </Link>
+              </>}
+              <Button type="button" variant="ghost" className="rounded-lg text-white hover:bg-white/10 hover:text-white focus-visible:ring-teal-300"
+                disabled={pending} onClick={() => changeSession(() => acesso("DELETE"))}><LogOut aria-hidden="true" /> Sair</Button>
+            </nav>
           )}
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-5">
+      <main className="mx-auto max-w-6xl px-4 py-5 sm:py-7">
         {(error || query.isError) && <p role="alert" className="mb-3 text-sm text-destructive">
           {error || query.error?.message}
         </p>}
@@ -87,20 +95,21 @@ function Entrar({ busy, submit }: {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto mt-10 max-w-sm space-y-4 rounded-lg border bg-card p-6">
-      <h1 className="text-xl font-semibold">Entrar no Controle de Viagens</h1>
+    <form onSubmit={onSubmit} className="mx-auto mt-8 max-w-md space-y-4 rounded-2xl border bg-card p-6 shadow-sm sm:mt-12 sm:p-8">
+      <span className="inline-flex rounded-xl bg-primary/10 p-3 text-primary"><Truck className="size-6" aria-hidden="true" /></span>
+      <h1 className="text-2xl font-semibold tracking-tight">Entrar no Controle de Viagens</h1>
       <p className="text-sm text-muted-foreground">Administração pelo CNPJ da ZAZ. Equipe pelo CPF ou CNPJ cadastrado.</p>
       <div>
         <label htmlFor="acesso-documento" className="text-sm font-medium">CPF ou CNPJ</label>
-        <Input id="acesso-documento" className="mt-1" autoComplete="username" autoCapitalize="characters" required
+        <Input id="acesso-documento" className="mt-1 h-11 rounded-lg" autoComplete="username" autoCapitalize="characters" required
           value={documento} onChange={(event) => setDocumento(event.target.value.toUpperCase().replace(/[^A-Z0-9./-]/g, ""))} maxLength={18} />
       </div>
       <div>
         <label htmlFor="acesso-senha" className="text-sm font-medium">Senha</label>
-        <Input id="acesso-senha" className="mt-1" type="password" autoComplete="current-password" required
+        <Input id="acesso-senha" className="mt-1 h-11 rounded-lg" type="password" autoComplete="current-password" required
           maxLength={128} value={senha} onChange={(event) => setSenha(event.target.value)} />
       </div>
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Entrando…" : "Entrar"}</Button>
+      <Button type="submit" className="h-11 w-full rounded-lg" disabled={busy}>{busy ? "Entrando…" : "Entrar"}</Button>
     </form>
   );
 }
