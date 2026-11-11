@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { usePapel, usePermissao } from "@/lib/acesso-client";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ChevronLeft, Loader2, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronLeft, Loader2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AcompanhamentoViagem } from "@/components/AcompanhamentoViagem";
 import { ViagemFormView } from "@/components/ViagemFormView";
@@ -12,16 +13,18 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { deleteViagem, getViagem, updateViagem, viagemToForm } from "@/lib/viagens-api";
+import { deleteViagem, getViagem, updateViagem, viagemToForm, type Viagem } from "@/lib/viagens-api";
 
 export const Route = createFileRoute("/_authenticated/viagens/$id")({
-  head: () => ({ meta: [{ title: "Editar viagem · Controle de Viagens" }, { name: "robots", content: "noindex" }] }),
-  component: EditarViagem,
+  head: () => ({ meta: [{ title: "Acompanhamento · Controle de Viagens" }, { name: "robots", content: "noindex" }] }),
+  component: DetalheViagem,
 });
 
-function EditarViagem() {
+function DetalheViagem() {
   const admin = usePapel() === "admin";
   const visualizar = usePermissao("visualizar");
+  const podeEditar = usePermissao("editar_rota");
+  const [edicao, setEdicao] = useState<Viagem | null>(null);
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -62,12 +65,44 @@ function EditarViagem() {
       </div>
     );
 
+  if (podeEditar && edicao?.id === id) {
+    const initial = viagemToForm(edicao);
+    if (!admin) initial.motorista_cpf = undefined;
+    return (
+      <div>
+        <Button type="button" variant="ghost" onClick={() => setEdicao(null)} className="mb-2">
+          <ChevronLeft aria-hidden="true" /> Voltar ao acompanhamento
+        </Button>
+        <h1 className="mb-4 text-xl font-semibold">Editar rota · MC {edicao.mc}</h1>
+        <ViagemFormView
+          key={edicao.id}
+          somenteCadastro
+          ocultarCpf={!admin}
+          fusoBloqueado={!!edicao.inicio_em}
+          initial={initial}
+          submitLabel="Salvar alterações"
+          onCancel={() => setEdicao(null)}
+          onSubmit={async (v) => {
+            await updateViagem(id, v, edicao.updated_at);
+            await voltarInicio();
+            toast.success("Alterações salvas.");
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div>
       {back}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">MC <span className="font-mono">{q.data.mc}</span></h1>
         <StatusBadge value={q.data.status_viagem} />
+        {podeEditar && (
+          <Button type="button" variant="outline" onClick={() => setEdicao(q.data)}>
+            <Pencil aria-hidden="true" /> Editar rota
+          </Button>
+        )}
         {admin && <CompartilharViagem key={id} id={id} />}
         {admin && (
           <AlertDialog onOpenChange={(open) => { if (open) exclusao.reset(); }}>
@@ -106,19 +141,7 @@ function EditarViagem() {
         )}
       </div>
       <AcompanhamentoViagem key={q.data.updated_at} viagem={q.data} onSaved={voltarInicio} />
-      <ViagemFormView
-        key={q.data.updated_at}
-        readOnly={!admin}
-        fusoBloqueado={!!q.data.inicio_em}
-        initial={viagemToForm(q.data)}
-        submitLabel="Salvar alterações"
-        onCancel={() => navigate({ to: "/viagens" })}
-        onSubmit={async (v) => {
-          await updateViagem(id, v, q.data!.updated_at);
-          await voltarInicio();
-          toast.success("Alterações salvas.");
-        }}
-      />
+
     </div>
   );
 }

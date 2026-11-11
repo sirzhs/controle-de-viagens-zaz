@@ -13,6 +13,8 @@ import { FUSOS_BRASIL, fusoDaOrigem, nomeFuso } from "@/lib/fusos";
 type Props = {
   initial: ViagemForm;
   readOnly?: boolean;
+  somenteCadastro?: boolean;
+  ocultarCpf?: boolean;
   fusoBloqueado?: boolean;
   submitLabel: string;
   onSubmit: (v: z.output<typeof viagemSchema>) => Promise<void>;
@@ -47,7 +49,7 @@ function Field({ id, label, required, error, children, wide }: {
 
 const selectCls = "h-10 w-full rounded-md border border-input bg-card px-3 text-sm aria-[invalid=true]:border-destructive";
 
-export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readOnly = false, fusoBloqueado = false }: Props) {
+export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readOnly = false, somenteCadastro = false, ocultarCpf = false, fusoBloqueado = false }: Props) {
   const [v, setV] = useState<ViagemForm>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof ViagemForm, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -96,11 +98,11 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
             {TIPOS_MC.map((t) => <option key={t} value={t}>{rotuloTipoMc(t)}</option>)}
           </select>
         </Field>
-        <Field id="status_viagem" label="Status de viagem" required error={errors.status_viagem}>
+        {!somenteCadastro && <Field id="status_viagem" label="Status de viagem" required error={errors.status_viagem}>
           <select id="status_viagem" className={selectCls} value={v.status_viagem} onChange={(e) => set("status_viagem", e.target.value as never)}>
             {STATUS_VIAGEM.map((t) => <option key={t}>{t}</option>)}
           </select>
-        </Field>
+        </Field>}
         <Field id="fuso_horario" label="Fuso horário da viagem">
           <select id="fuso_horario" className={selectCls} disabled={fusoBloqueado}
             value={v.fuso_horario ?? ""} onChange={(e) => set("fuso_horario", e.target.value as ViagemForm["fuso_horario"])}>
@@ -109,12 +111,12 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
           </select>
           <p className="mt-1 text-xs text-muted-foreground">O prazo vence no fim do dia deste fuso. Defina antes de iniciar.</p>
         </Field>
-        <Field id="prazo_dias" label="Prazo da viagem (dias corridos)" error={errors.prazo_dias}>
+        {!somenteCadastro && <Field id="prazo_dias" label="Prazo da viagem (dias corridos)" error={errors.prazo_dias}>
           <Input id="prazo_dias" type="number" min={1} max={730} step={1}
             value={v.prazo_dias ?? ""} onChange={(e) => set("prazo_dias", e.target.value === "" ? null : Number(e.target.value))}
             aria-invalid={!!errors.prazo_dias} aria-describedby="prazo-hint" />
           <p id="prazo-hint" className="mt-1 text-xs text-muted-foreground">O início vale como dia 1. O prazo começa ao iniciar a viagem.</p>
-        </Field>
+        </Field>}
         <Field id="mc" label="MC" required error={errors.mc}>{txt("mc", { inputMode: "numeric", className: "font-mono" })}</Field>
         <Field id="mdf" label="MDF" error={errors.mdf}>{txt("mdf", { className: "font-mono" })}</Field>
         <Field id="base" label="Base" error={errors.base}>{txt("base")}</Field>
@@ -134,11 +136,11 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
           </select>
         </Field>
         <Field id="motorista_nome" label="Nome do motorista" error={errors.motorista_nome}>{txt("motorista_nome")}</Field>
-        <Field id="motorista_cpf" label="CPF do motorista" error={errors.motorista_cpf}>
+        {!ocultarCpf && <Field id="motorista_cpf" label="CPF do motorista" error={errors.motorista_cpf}>
           <Input id="motorista_cpf" inputMode="numeric" placeholder="000.000.000-00" className="font-mono"
             value={v.motorista_cpf ?? ""} onChange={(e) => set("motorista_cpf", formatCpf(e.target.value))}
             aria-invalid={!!errors.motorista_cpf} aria-describedby={errors.motorista_cpf ? "motorista_cpf-err" : undefined} />
-        </Field>
+        </Field>}
       </Section>
 
       <Section title="Documentação">

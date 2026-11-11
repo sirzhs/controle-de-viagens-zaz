@@ -213,8 +213,11 @@ function EditarUsuario({ user, refresh }: { user: Usuario; refresh: () => Promis
       const selected = new Set(current);
       if (checked) selected.add(perm);
       else selected.delete(perm);
-      if (perm === "atualizar_status" && checked) selected.add("visualizar");
-      if (perm === "visualizar" && !checked) selected.delete("atualizar_status");
+      if ((perm === "atualizar_status" || perm === "editar_rota") && checked) selected.add("visualizar");
+      if (perm === "visualizar" && !checked) {
+        selected.delete("atualizar_status");
+        selected.delete("editar_rota");
+      }
       return [...selected];
     });
   }
@@ -265,10 +268,11 @@ function EditarUsuario({ user, refresh }: { user: Usuario; refresh: () => Promis
         </fieldset>
         <label className="block text-sm">
           {user.temSenha ? "Nova senha (opcional)" : "Definir senha"}
+          <span className="block text-xs text-muted-foreground">Mínimo de 8 caracteres, com letras e números ou símbolos.</span>
           <Input
             type="password"
             autoComplete="new-password"
-            minLength={14}
+            minLength={8}
             maxLength={128}
             required={ativo && !user.temSenha}
             value={senha}

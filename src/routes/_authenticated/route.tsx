@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DatabaseBackup, LogOut, UsersRound } from "lucide-react";
+import { DatabaseBackup, LogOut, Moon, Sun, UsersRound } from "lucide-react";
 import logoZaz from "@/assets/logo-zaz.webp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { acesso, AcessoContext } from "@/lib/acesso-client";
+import { aplicarTema, salvarTema } from "@/lib/tema";
 
 export const Route = createFileRoute("/_authenticated")({ component: Layout });
 
@@ -16,6 +17,15 @@ function Layout() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [configured, setConfigured] = useState(false);
+  const [escuro, setEscuro] = useState(() => document.documentElement.classList.contains("dark"));
+  const nomeTema = escuro ? "Ativar modo claro" : "Ativar modo escuro";
+
+  function alternarTema() {
+    const tema = escuro ? "claro" : "escuro";
+    aplicarTema(tema);
+    salvarTema(tema);
+    setEscuro(tema === "escuro");
+  }
 
   async function changeSession(action: () => ReturnType<typeof acesso>) {
     setPending(true);
@@ -56,6 +66,10 @@ function Layout() {
                   <DatabaseBackup className="size-4" aria-hidden="true" /> Backup
                 </Link>
               </>}
+              <Button type="button" variant="ghost" size="icon" aria-label={nomeTema} title={nomeTema}
+                className="rounded-lg text-white hover:bg-white/10 hover:text-white focus-visible:ring-teal-300" onClick={alternarTema}>
+                {escuro ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+              </Button>
               <Button type="button" variant="ghost" className="rounded-lg text-white hover:bg-white/10 hover:text-white focus-visible:ring-teal-300"
                 disabled={pending} onClick={() => changeSession(() => acesso("DELETE"))}><LogOut aria-hidden="true" /> Sair</Button>
             </nav>
@@ -133,7 +147,7 @@ function ConfigurarAcesso({ busy, submit }: {
         if (confirmed) void submit(admin);
       }}>
         <p className="text-sm text-muted-foreground">
-          A senha deve ter pelo menos 14 caracteres, com letras e números ou símbolos.
+          A senha deve ter pelo menos 8 caracteres, com letras e números ou símbolos.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           {[
@@ -143,7 +157,7 @@ function ConfigurarAcesso({ busy, submit }: {
             <label htmlFor={field.id} className="text-sm font-medium">{field.label}</label>
             <Input id={field.id} type={show ? "text" : "password"} value={field.value}
               onChange={(event) => field.set(event.target.value)} autoComplete="new-password"
-              minLength={14} maxLength={128} required />
+              minLength={8} maxLength={128} required />
           </div>)}
         </div>
         <label className="flex items-center gap-2 text-sm">

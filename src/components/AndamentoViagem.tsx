@@ -16,10 +16,10 @@ const coresDoModal = {
 };
 
 const coresDoProgresso = {
-  aguardando: { painel: "border-amber-200 bg-amber-50 text-amber-950", trilho: "bg-amber-200", preenchimento: "bg-amber-500", icone: "bg-amber-500 text-slate-950" },
-  em_viagem: { painel: "border-emerald-200 bg-emerald-50 text-emerald-950", trilho: "bg-emerald-200", preenchimento: "bg-emerald-600", icone: "bg-emerald-700 text-white" },
-  atrasada: { painel: "border-red-200 bg-red-50 text-red-950", trilho: "bg-red-200", preenchimento: "bg-red-600", icone: "bg-red-700 text-white" },
-  finalizada: { painel: "border-blue-200 bg-blue-50 text-blue-950", trilho: "bg-blue-200", preenchimento: "bg-blue-600", icone: "bg-blue-700 text-white" },
+  aguardando: { painel: "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100", trilho: "bg-amber-200 dark:bg-amber-900", preenchimento: "bg-amber-500", icone: "bg-amber-500 text-slate-950" },
+  em_viagem: { painel: "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100", trilho: "bg-emerald-200 dark:bg-emerald-900", preenchimento: "bg-emerald-600", icone: "bg-emerald-700 text-white" },
+  atrasada: { painel: "border-red-200 bg-red-50 text-red-950 dark:border-red-800 dark:bg-red-950 dark:text-red-100", trilho: "bg-red-200 dark:bg-red-900", preenchimento: "bg-red-600", icone: "bg-red-700 text-white" },
+  finalizada: { painel: "border-blue-200 bg-blue-50 text-blue-950 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100", trilho: "bg-blue-200 dark:bg-blue-900", preenchimento: "bg-blue-600", icone: "bg-blue-700 text-white" },
 };
 
 export function ModalBadge({ modal }: { modal: ModalViagem }) {
@@ -69,7 +69,7 @@ export function AndamentoViagem({
           {progresso !== null && <div className={cn("h-full rounded-full transition-[width] motion-reduce:transition-none", cores.preenchimento)}
             style={{ width: `${progresso}%` }} />}
         </div>
-        {Icon && <span aria-hidden="true" className={cn("absolute grid size-8 -translate-x-1/2 place-items-center rounded-full ring-2 ring-white", cores.icone)}
+        {Icon && <span aria-hidden="true" className={cn("absolute grid size-8 -translate-x-1/2 place-items-center rounded-full ring-2 ring-white dark:ring-card", cores.icone)}
           style={{ left: `clamp(1rem, ${progresso ?? 0}%, calc(100% - 1rem))` }}>
           <Icon className="size-4" />
         </span>}

@@ -58,7 +58,7 @@ async function matchesPassword(password: string, saved: string, pepper: string) 
 }
 
 export function strongPassword(password: unknown): password is string {
-  return typeof password === "string" && password.trim().length >= 14 && password.length <= 128
+  return typeof password === "string" && password.trim().length >= 8 && password.length <= 128
     && /[A-Za-z]/.test(password) && /[^A-Za-z\s]/.test(password);
 }
 
@@ -185,7 +185,7 @@ export async function withAcesso(
     const input = payload.data as { cpf?: unknown; documento?: unknown; senha?: unknown; papel?: unknown; admin?: unknown } | null;
     if (configuring) {
       if (!strongPassword(input?.admin)) {
-        return reply({ erro: "Use pelo menos 14 caracteres, com letras e números ou símbolos." }, 400);
+        return reply({ erro: "Use pelo menos 8 caracteres, com letras e números ou símbolos." }, 400);
       }
       if (!config.ACESSO_PEPPER) return reply({ erro: "A configuração do servidor está incompleta." }, 503);
       const adminHash = await hashPassword(input.admin, config.ACESSO_PEPPER);

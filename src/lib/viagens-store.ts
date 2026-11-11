@@ -77,8 +77,11 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       await db.run("DELETE FROM viagens WHERE owner_id = ? AND id = ?", owner, id);
       return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
     }
-    if (!admin && !((method === "POST" && permissoes.includes("cadastrar")) ||
-      (method === "PATCH" && permissoes.includes("visualizar") && permissoes.includes("atualizar_status")))) {
+    const podeVisualizar = permissoes.includes("visualizar");
+    const permitido = (method === "POST" && permissoes.includes("cadastrar")) ||
+      (method === "PATCH" && podeVisualizar && permissoes.includes("atualizar_status")) ||
+      (method === "PUT" && podeVisualizar && permissoes.includes("editar_rota"));
+    if (!admin && !permitido) {
       return reply({ erro: "Você não tem permissão para esta operação." }, 403);
     }
     const payload = await readJson(request, 16_384);
@@ -121,15 +124,23 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       const [current] = await db.all<Stored>(`SELECT ${columns} FROM viagens WHERE owner_id = ? AND id = ?`, owner, id);
       if (!current) return reply({ erro: "Viagem não encontrada." }, 404);
       const expected = (input as { versao?: unknown } | null)?.versao;
-      if (expected !== undefined && expected !== current.updated_at) {
+      if ((!admin || expected !== undefined) && expected !== current.updated_at) {
         return reply({ erro: "A viagem mudou desde que o formulário foi aberto. Recarregue antes de salvar." }, 409);
       }
       const original: RegistroAcompanhado = JSON.parse(current.registro);
+      if (!admin && (
+        checked.data.motorista_cpf ||
+        row.status_viagem !== original.status_viagem ||
+        (row.prazo_dias !== undefined && row.prazo_dias !== (original.prazo_dias ?? null))
+      )) {
+        return reply({ erro: "A edição da rota não permite alterar CPF, status ou prazo." }, 403);
+      }
       const fuso = row.fuso_horario === undefined ? fusoViagem(original) : row.fuso_horario || fusoViagem(row);
       if (original.inicio_em && row.fuso_horario !== undefined && fuso !== fusoViagem(original)) {
         return reply({ erro: "O fuso horário deve ser definido antes de iniciar a viagem." }, 400);
       }
       let updated: RegistroAcompanhado = { ...original, ...row, fuso_horario: original.inicio_em ? fusoViagem(original) : fuso };
+      if (!admin) updated["motorista_cpf"] = original["motorista_cpf"];
       try {
         if (row.prazo_dias !== undefined && row.prazo_dias !== (original.prazo_dias ?? null)) {
           if (row.prazo_dias === null) {

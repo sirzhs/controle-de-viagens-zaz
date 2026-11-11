@@ -27,7 +27,7 @@ npx wrangler secret put ADMIN_PASSWORD
 npx wrangler secret put EQUIPE_PEPPER
 ```
 
-Use uma senha de administração com 14 a 128 caracteres, com letras e números ou símbolos. Use um segredo aleatório exclusivo para `EQUIPE_PEPPER` (por exemplo, 32 bytes aleatórios em hexadecimal). Mantenha esse segredo entre versões para que as senhas da equipe continuem válidas.
+Use uma senha de administração com 8 a 128 caracteres, com letras e números ou símbolos. Use um segredo aleatório exclusivo para `EQUIPE_PEPPER` (por exemplo, 32 bytes aleatórios em hexadecimal). Mantenha esse segredo entre versões para que as senhas da equipe continuem válidas.
 
 ```sh
 npx wrangler deploy

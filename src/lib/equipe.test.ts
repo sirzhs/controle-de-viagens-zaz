@@ -209,6 +209,33 @@ describe("usuários e permissões", () => {
     expect((await call("/api/viagens", "POST", form, admin)).status).toBe(201);
   });
 
+  it("permite editar a rota com autorização e preserva os dados do acompanhamento", async () => {
+    const { admin, team } = await setup(["visualizar"]);
+    const form = { ...emptyViagem(), mc: "ROTA-TESTE", via_uf: "AM", motorista_cpf: user.documento, prazo_dias: 5 };
+    const { id } = await (await call("/api/viagens", "POST", form, admin)).json();
+    const path = "/api/viagens/" + id;
+    const original = await (await call(path, "GET", undefined, team)).json();
+    const alteracao = { ...form, motorista_cpf: undefined, trecho: ["PA"], versao: original.updated_at };
+    expect((await call(path, "PUT", alteracao, team)).status).toBe(403);
+    expect((await edit(admin, { permissoes: ["editar_rota"] })).status).toBe(400);
+    expect((await edit(admin, { permissoes: ["visualizar", "editar_rota"] })).status).toBe(200);
+    expect((await call(path, "PUT", { ...alteracao, versao: undefined }, team)).status).toBe(409);
+    expect((await call(path, "PUT", { ...alteracao, prazo_dias: 6 }, team)).status).toBe(403);
+    expect((await call(path, "PUT", { ...alteracao, status_viagem: "Em viagem" }, team)).status).toBe(403);
+    expect((await call(path, "PUT", { ...alteracao, motorista_cpf: user.documento }, team)).status).toBe(403);
+    expect((await call(path, "PATCH", { status_viagem: "Em viagem" }, team)).status).toBe(403);
+    expect((await call(path, "PUT", alteracao, team)).status).toBe(200);
+    const saved = await (await call(path, "GET", undefined, admin)).json();
+    expect(saved).toMatchObject({ trecho: ["PA"], status_viagem: "Aguardando", prazo_dias: 5, motorista_cpf: user.documento });
+  });
+
+  it("aceita senha com oito caracteres e rejeita uma com sete", async () => {
+    const { admin } = await setup();
+    expect((await edit(admin, { senha: "a123456" })).status).toBe(400);
+    expect((await edit(admin, { senha: "a1234567" })).status).toBe(200);
+    expect(await login(user.documento, "a1234567")).toBeTruthy();
+  });
+
   it("revoga sessões após desativação, reativação, troca de senha ou expiração", async () => {
     const { admin, team } = await setup(["visualizar"]);
     expect((await edit(admin, { ativo: false })).status).toBe(200);

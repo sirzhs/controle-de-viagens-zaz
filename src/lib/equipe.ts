@@ -4,6 +4,7 @@ export const PERMISSOES = {
   visualizar: "Visualizar viagens",
   cadastrar: "Cadastrar viagens",
   atualizar_status: "Atualizar status das viagens",
+  editar_rota: "Editar rota e dados da viagem",
 } as const;
 
 export type Permissao = keyof typeof PERMISSOES;
@@ -38,9 +39,9 @@ export function documentoValido(value: unknown): string | null {
 export function permissoesValidas(value: unknown): value is Permissao[] {
   return (
     Array.isArray(value) &&
-    value.length <= 3 &&
+    value.length <= Object.keys(PERMISSOES).length &&
     value.every((entry) => typeof entry === "string" && Object.hasOwn(PERMISSOES, entry)) &&
     new Set(value).size === value.length &&
-    (!value.includes("atualizar_status") || value.includes("visualizar"))
+    (value.includes("visualizar") || (!value.includes("atualizar_status") && !value.includes("editar_rota")))
   );
 }

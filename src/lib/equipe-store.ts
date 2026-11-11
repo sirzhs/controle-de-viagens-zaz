@@ -113,7 +113,7 @@ export async function equipeApi(
     return reply({ erro: "Revise as permissões e a situação do usuário." }, 400);
   }
   if (senha !== undefined && !strongPassword(senha)) {
-    return reply({ erro: "Use de 14 a 128 caracteres, com letras e números ou símbolos." }, 400);
+    return reply({ erro: "Use de 8 a 128 caracteres, com letras e números ou símbolos." }, 400);
   }
   if (ativo && !pepper)
     return reply({ erro: "A ativação da equipe ainda não foi configurada no servidor." }, 503);
