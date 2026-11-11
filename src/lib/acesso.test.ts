@@ -63,7 +63,7 @@ async function adminCookie() {
   expect(response.status).toBe(200);
   const value = response.headers.get("Set-Cookie")!;
   expect(value).toMatch(
-    /^__Host-viagens_sessao=[a-f0-9]{64}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=1800; Secure$/,
+    /^__Host-viagens_sessao=[a-f0-9]{64}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=3600; Secure$/,
   );
   return value.split(";")[0]!;
 }
