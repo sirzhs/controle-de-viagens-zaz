@@ -88,6 +88,18 @@ describe("acesso administrativo", () => {
     expect((await protectedApi(request(sharePath, { method: "POST", headers }))).status).toBe(401);
   });
 
+  it("grava a expiração da sessão administrativa para uma hora após o login", async () => {
+    const inicio = Date.now();
+    await adminCookie();
+    const fim = Date.now();
+    const [sessao] = await db.all<{ expires_at: number }>(
+      "SELECT expires_at FROM viagem_sessions WHERE owner_id = ? AND role = 'admin'",
+      owner,
+    );
+    expect(sessao?.expires_at).toBeGreaterThanOrEqual(inicio + 3_600_000);
+    expect(sessao?.expires_at).toBeLessThanOrEqual(fim + 3_600_000);
+  });
+
   it("encerra sessões ao sair, expirar ou trocar a senha", async () => {
     const headers = { Cookie: await adminCookie() };
     expect((await protectedApi(request("/api/viagens", { headers }))).status).toBe(200);
