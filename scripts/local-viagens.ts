@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import type { Plugin, Connect } from "vite";
 import { consultaCompartilhadaPath, consultarCompartilhamento } from "../src/lib/compartilhamentos.ts";
+import { backupApi, backupMaxBytes } from "../src/lib/backup-store.ts";
 import { equipeApi } from "../src/lib/equipe-store.ts";
 import { viagensApi, type ViagensDb } from "../src/lib/viagens-store.ts";
 
@@ -16,6 +17,16 @@ export function localViagens(): Plugin {
     sqlite.exec(readFileSync(new URL("../drizzle/0003_compartilhamentos.sql", import.meta.url), "utf8"));
     sqlite.exec(readFileSync(new URL("../drizzle/0004_equipe.sql", import.meta.url), "utf8"));
     const db: ViagensDb = {
+      async batch(operations) {
+        sqlite.exec("BEGIN IMMEDIATE");
+        try {
+          for (const { sql, values } of operations) sqlite.prepare(sql).run(...values);
+          sqlite.exec("COMMIT");
+        } catch (error) {
+          sqlite.exec("ROLLBACK");
+          throw error;
+        }
+      },
       async all<T>(sql: string, ...values: string[]) {
         return sqlite.prepare(sql).all(...values) as T[];
       },
@@ -26,11 +37,12 @@ export function localViagens(): Plugin {
 
     middlewares.use(async (req, res, next) => {
       if (!req.url?.startsWith("/api/")) return next();
+      const limit = req.url.startsWith("/api/backup/") ? backupMaxBytes + 1024 : 65_536;
       const chunks: Buffer[] = [];
       let size = 0;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > 65_536) {
+        if (size > limit) {
           res.writeHead(413, { "Content-Type": "application/json" });
           return res.end(JSON.stringify({ erro: "Cadastro excede o tamanho permitido." }));
         }
@@ -53,7 +65,9 @@ export function localViagens(): Plugin {
         const direct = await getAcessoDireto(db);
         const sessionOwner = direct ? "local:direto" : "local";
         response = await withAcesso(request, db, sessionOwner, process.env,
-          ({ papel, permissoes }) => pathname === "/api/usuarios" || pathname.startsWith("/api/usuarios/")
+          ({ papel, permissoes }) => pathname === "/api/backup" || pathname.startsWith("/api/backup/")
+            ? backupApi(request, db, "local", papel === "admin", adminDocumento(process.env), sessionOwner)
+            : pathname === "/api/usuarios" || pathname.startsWith("/api/usuarios/")
             ? equipeApi(request, db, sessionOwner, papel === "admin", adminDocumento(process.env), process.env["EQUIPE_PEPPER"])
             : viagensApi(request, db, "local", papel === "admin", permissoes), direct, !direct);
       }

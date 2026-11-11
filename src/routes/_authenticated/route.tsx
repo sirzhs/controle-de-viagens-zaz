@@ -39,12 +39,13 @@ function Layout() {
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b bg-primary text-primary-foreground">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-          <Link to="/viagens" className="flex items-center gap-2 font-semibold">
-            <Truck className="size-5" aria-hidden /> Controle de Viagens
+          <Link to="/viagens" className="flex min-w-0 items-center gap-2 font-semibold">
+            <Truck className="size-5 shrink-0" aria-hidden /> <span className="truncate">Controle de Viagens</span>
           </Link>
           {role && (
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               {role === "admin" && <Link to="/usuarios" className="text-sm font-medium">Usuários</Link>}
+              {role === "admin" && <Link to="/backup" className="text-sm font-medium">Backup</Link>}
               <span className="hidden text-xs sm:inline">{role === "admin" ? "Administração" : "Equipe"}</span>
               <Button type="button" variant="secondary" size="sm" disabled={pending}
                 onClick={() => changeSession(() => acesso("DELETE"))}>Sair</Button>

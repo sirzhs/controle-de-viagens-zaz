@@ -10,7 +10,10 @@ export type ViagemRow = ReturnType<typeof toRow>;
 export type Viagem = ViagemRow & AndamentoViagem & { id: string; created_at: string; updated_at: string };
 type Bind = string;
 
+export type DbOperation = { sql: string; values: string[] };
+
 export interface ViagensDb {
+  batch?(operations: DbOperation[]): Promise<void>;
   all<T>(sql: string, ...values: Bind[]): Promise<T[]>;
   run(sql: string, ...values: Bind[]): Promise<number>;
 }

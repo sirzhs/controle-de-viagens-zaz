@@ -5,6 +5,7 @@ import {
   consultarCompartilhamento,
 } from "../src/lib/compartilhamentos.ts";
 import { equipeApi } from "../src/lib/equipe-store.ts";
+import { backupApi } from "../src/lib/backup-store.ts";
 import assets from "./assets.generated.json";
 
 interface D1Statement {
@@ -13,7 +14,7 @@ interface D1Statement {
   run(): Promise<{ meta: { changes: number } }>;
 }
 interface Environment extends Credenciais {
-  DB: { prepare(sql: string): D1Statement };
+  DB: { prepare(sql: string): D1Statement; batch(statements: D1Statement[]): Promise<unknown> };
 }
 
 const owner = "controle-de-viagens-zaz";
@@ -44,6 +45,9 @@ async function handle(request: Request, env: Environment): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname.startsWith("/api/")) {
     const db: ViagensDb = {
+      async batch(operations) {
+        await env.DB.batch(operations.map(({ sql, values }) => env.DB.prepare(sql).bind(...values)));
+      },
       async all<T>(sql: string, ...values: string[]) {
         return (
           await env.DB.prepare(sql)
@@ -66,7 +70,9 @@ async function handle(request: Request, env: Environment): Promise<Response> {
       db,
       owner,
       env,
-      ({ papel, permissoes }) => pathname === "/api/usuarios" || pathname.startsWith("/api/usuarios/")
+      ({ papel, permissoes }) => pathname === "/api/backup" || pathname.startsWith("/api/backup/")
+        ? backupApi(request, db, owner, papel === "admin", adminDocumento(env))
+        : pathname === "/api/usuarios" || pathname.startsWith("/api/usuarios/")
         ? equipeApi(request, db, owner, papel === "admin", adminDocumento(env), env.EQUIPE_PEPPER)
         : viagensApi(request, db, owner, papel === "admin", permissoes),
       null,

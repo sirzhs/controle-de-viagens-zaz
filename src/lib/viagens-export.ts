@@ -7,11 +7,11 @@ function cpfMascarado(cpf: string | null) {
   return cpf?.includes("*") ? cpf : cpf ? maskCpfForList(cpf) : "";
 }
 
-function baixar(blob: Blob, extensao: "pdf" | "xlsx") {
+function baixar(blob: Blob, extensao: "pdf" | "xlsx", prefixo: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `viagens-${todayISO()}.${extensao}`;
+  link.download = `${prefixo}-${todayISO()}.${extensao}`;
   document.body.append(link);
   link.click();
   link.remove();
@@ -135,11 +135,11 @@ export async function criarPdf(viagens: Viagem[]) {
   return pdf;
 }
 
-export async function exportarViagens(viagens: Viagem[], formato: "pdf" | "xlsx") {
+export async function exportarViagens(viagens: Viagem[], formato: "pdf" | "xlsx", prefixo = "viagens") {
   if (formato === "pdf") {
-    baixar((await criarPdf(viagens)).output("blob"), formato);
+    baixar((await criarPdf(viagens)).output("blob"), formato, prefixo);
     return;
   }
   const buffer = await criarExcel(viagens);
-  baixar(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), formato);
+  baixar(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), formato, prefixo);
 }
