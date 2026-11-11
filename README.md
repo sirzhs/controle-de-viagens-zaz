@@ -33,7 +33,7 @@ Use uma senha de administração com 8 a 128 caracteres, com letras e números o
 npx wrangler deploy
 ```
 
-Abra o endereço exibido pelo Wrangler. O endereço inicial segue o formato `https://controle-de-viagens-zaz.<subdominio-da-conta>.workers.dev`. Se ainda não houver um subdomínio Workers na conta, configure-o no painel Cloudflare. Para usar um domínio próprio, é preciso ter o domínio sob controle da conta e adicioná-lo ao Worker.
+Abra o endereço exibido pelo Wrangler. O endereço inicial segue o formato `https://controle-de-viagens.<subdominio-da-conta>.workers.dev`. Se ainda não houver um subdomínio Workers na conta, configure-o no painel Cloudflare. Para usar um domínio próprio, é preciso ter o domínio sob controle da conta e adicioná-lo ao Worker.
 
 ## Validação
 
