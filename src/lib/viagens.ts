@@ -129,6 +129,25 @@ export const viagemSchema = z
 
 export type ViagemForm = z.input<typeof viagemSchema>;
 
+export function temDoisDocumentos(valor?: string | null): boolean {
+  return /^\d+\s*\/\s*\d+$/.test(valor?.trim() ?? "");
+}
+
+export function validarDocumentosDuplos(
+  { mc, mdf }: { mc: string; mdf?: string | null },
+  anterior?: { mc: string; mdf?: string | null },
+): { campo: "mc" | "mdf"; mensagem: string } | null {
+  if (anterior && mc.trim() === anterior.mc.trim() && (mdf?.trim() ?? "") === (anterior.mdf?.trim() ?? "")) {
+    return null;
+  }
+  const doisMc = temDoisDocumentos(mc);
+  if (doisMc === temDoisDocumentos(mdf)) return null;
+  return doisMc
+    ? { campo: "mdf", mensagem: "Para registrar 2 MC, informe 2 MDF separados por barra." }
+    : { campo: "mc", mensagem: "Para registrar 2 MDF, informe 2 MC separados por barra." };
+}
+
+
 export const emptyViagem = (): ViagemForm => ({
   data: todayISO(),
   tipo_mc: "Viagem",

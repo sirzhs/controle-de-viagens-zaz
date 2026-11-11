@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { deleteViagem, getViagem, updateViagem, viagemToForm, type Viagem } from "@/lib/viagens-api";
 
+import { temDoisDocumentos } from "@/lib/viagens";
+
 export const Route = createFileRoute("/_authenticated/viagens/$id")({
   head: () => ({ meta: [{ title: "Acompanhamento · Controle de Viagens" }, { name: "robots", content: "noindex" }] }),
   component: DetalheViagem,
@@ -96,7 +98,10 @@ function DetalheViagem() {
     <div>
       {back}
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">MC <span className="font-mono">{q.data.mc}</span></h1>
+        <h1 className="text-xl font-semibold">{temDoisDocumentos(q.data.mc) ? "2 MC" : "MC"} <span className="font-mono">{q.data.mc}</span></h1>
+        {temDoisDocumentos(q.data.mdf) && (
+          <p className="break-all text-sm text-muted-foreground">2 MDF <span className="font-mono">{q.data.mdf}</span></p>
+        )}
         <StatusBadge value={q.data.status_viagem} />
         {podeEditar && (
           <Button type="button" variant="outline" onClick={() => setEdicao(q.data)}>

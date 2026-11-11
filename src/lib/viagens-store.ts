@@ -4,7 +4,7 @@ import { fusoViagem } from "./fusos.ts";
 import type { Permissao } from "./equipe.ts";
 import { isForeignRequest, readJson } from "./request-security.ts";
 import { gerenciarCompartilhamento } from "./compartilhamentos.ts";
-import { maskCpfForList, toRow, viagemSchema } from "./viagens.ts";
+import { maskCpfForList, toRow, validarDocumentosDuplos, viagemSchema } from "./viagens.ts";
 
 export type ViagemRow = ReturnType<typeof toRow>;
 export type Viagem = ViagemRow & AndamentoViagem & { id: string; created_at: string; updated_at: string };
@@ -128,7 +128,9 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       if ((!admin || expected !== undefined) && expected !== current.updated_at) {
         return reply({ erro: "A viagem mudou desde que o formulário foi aberto. Recarregue antes de salvar." }, 409);
       }
-      const original: RegistroAcompanhado = JSON.parse(current.registro);
+      const original: RegistroAcompanhado & Pick<ViagemRow, "mc" | "mdf"> = JSON.parse(current.registro);
+      const documentos = validarDocumentosDuplos(row, original);
+      if (documentos) return reply({ erro: documentos.mensagem }, 400);
       if (!admin && (
         checked.data.motorista_cpf ||
         row.status_viagem !== original.status_viagem ||
@@ -166,6 +168,8 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       return changes ? reply({ id }) : reply({ erro: "A viagem foi atualizada por outra pessoa. Recarregue antes de tentar novamente." }, 409);
     }
 
+    const documentos = validarDocumentosDuplos(row);
+    if (documentos) return reply({ erro: documentos.mensagem }, 400);
     let createdRecord: RegistroAcompanhado = { ...row, fuso_horario: row.fuso_horario || fusoViagem(row) };
     if (row.status_viagem !== "Aguardando") {
       createdRecord.status_viagem = "Aguardando";

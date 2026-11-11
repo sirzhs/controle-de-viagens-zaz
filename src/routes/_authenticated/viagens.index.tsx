@@ -12,7 +12,7 @@ import { andamento } from "@/lib/acompanhamento";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/StatusBadge";
 import { listViagens, updateViagem, type Viagem } from "@/lib/viagens-api";
-import { MODAIS, STATUS_VIAGEM, UFS, formatDateBR, formatPlaca, rotuloTipoMc } from "@/lib/viagens";
+import { MODAIS, STATUS_VIAGEM, UFS, formatDateBR, formatPlaca, rotuloTipoMc, temDoisDocumentos } from "@/lib/viagens";
 
 export const Route = createFileRoute("/_authenticated/viagens/")({
   head: () => ({ meta: [{ title: "Viagens · Controle de Viagens" }, { name: "robots", content: "noindex" }] }),
@@ -222,7 +222,7 @@ function CartaoViagem({ viagem, agora, atualizarStatus, onStatus }: {
         <div className="min-w-0 space-y-1">
           <Link to="/viagens/$id" params={{ id: r.id }}
             className="inline-flex max-w-full items-center gap-1.5 rounded text-lg font-semibold tracking-tight text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="break-all">MC {r.mc}</span><ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
+            <span className="break-all">{temDoisDocumentos(r.mc) ? "2 MC" : "MC"} {r.mc}</span><ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
           </Link>
           <div className="flex flex-wrap items-center gap-2">
             <ModalBadge modal={r.modal} />
@@ -253,7 +253,7 @@ function CartaoViagem({ viagem, agora, atualizarStatus, onStatus }: {
           {r.motorista_cpf && <dd className="break-words text-xs text-muted-foreground">{r.motorista_cpf}</dd>}
         </div>
         <div className="min-w-0">
-          <dt className="text-xs font-medium text-muted-foreground">MDF</dt>
+          <dt className="text-xs font-medium text-muted-foreground">{temDoisDocumentos(r.mdf) ? "2 MDF" : "MDF"}</dt>
           <dd className="mt-0.5 break-words font-semibold">{r.mdf ?? "—"}</dd>
           {placas && <dd className="break-words text-xs text-muted-foreground">Placas {placas}</dd>}
         </div>

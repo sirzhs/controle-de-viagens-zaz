@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TrechoPicker } from "@/components/TrechoPicker";
 import {
-  MODAIS, STATUS_CIOT, STATUS_VIAGEM, TIPOS_MC, TIPOS_MOTORISTA, formatCpf, rotuloTipoMc, viagemSchema,
+  MODAIS, STATUS_CIOT, STATUS_VIAGEM, TIPOS_MC, TIPOS_MOTORISTA, formatCpf, rotuloTipoMc, temDoisDocumentos, validarDocumentosDuplos, viagemSchema,
   type UF, type ViagemForm,
 } from "@/lib/viagens";
 import { z } from "zod";
@@ -57,7 +57,11 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
 
   const set = <K extends keyof ViagemForm>(k: K, val: ViagemForm[K]) => {
     setV((p) => ({ ...p, [k]: val }));
-    if (errors[k]) setErrors((e) => ({ ...e, [k]: "" }));
+    if (k === "mc" || k === "mdf") {
+      setErrors((e) => ({ ...e, mc: "", mdf: "" }));
+    } else if (errors[k]) {
+      setErrors((e) => ({ ...e, [k]: "" }));
+    }
   };
   const txt = (k: keyof ViagemForm, extra?: Partial<React.ComponentProps<typeof Input>>) => (
     <Input id={k} value={(v[k] as string) ?? ""} onChange={(e) => set(k, e.target.value as never)}
@@ -74,6 +78,12 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
       for (const i of r.error.issues) errs[i.path[0] as keyof ViagemForm] ??= i.message;
       setErrors(errs);
       document.getElementById(Object.keys(errs)[0] === "via_uf" ? "via-select" : (Object.keys(errs)[0] ?? ""))?.focus();
+      return;
+    }
+    const documentos = validarDocumentosDuplos(r.data, initial);
+    if (documentos) {
+      setErrors({ [documentos.campo]: documentos.mensagem });
+      document.getElementById(documentos.campo)?.focus();
       return;
     }
     setSaving(true);
@@ -122,8 +132,14 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
             aria-invalid={!!errors.prazo_dias} aria-describedby="prazo-hint" />
           <p id="prazo-hint" className="mt-1 text-xs text-muted-foreground">O início vale como dia 1. O prazo começa ao iniciar a viagem.</p>
         </Field>}
-        <Field id="mc" label="MC" required error={errors.mc}>{txt("mc", { inputMode: "numeric", className: "font-mono" })}</Field>
-        <Field id="mdf" label="MDF" error={errors.mdf}>{txt("mdf", { className: "font-mono" })}</Field>
+        <Field id="mc" label="MC" required error={errors.mc}>
+          {txt("mc", { placeholder: "Ex.: 12345/54321", className: "font-mono" })}
+          {temDoisDocumentos(v.mc) && <p className="mt-1 text-xs text-muted-foreground">2 MC identificados</p>}
+        </Field>
+        <Field id="mdf" label="MDF" error={errors.mdf}>
+          {txt("mdf", { placeholder: "Ex.: 12345/54321", className: "font-mono" })}
+          {temDoisDocumentos(v.mdf) && <p className="mt-1 text-xs text-muted-foreground">2 MDF identificados</p>}
+        </Field>
         <Field id="base" label="Base" error={errors.base}>{txt("base")}</Field>
       </Section>
 

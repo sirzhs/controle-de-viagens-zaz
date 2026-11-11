@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addUf, emptyViagem, formatCpf, formatDateBR, isValidCpf, maskCpfForList, moveUf,
-  normalizePlaca, toRow, viagemSchema,
+  normalizePlaca, temDoisDocumentos, toRow, validarDocumentosDuplos, viagemSchema,
 } from "./viagens";
 
 describe("regras de viagem", () => {
@@ -31,6 +31,25 @@ describe("regras de viagem", () => {
     expect(f.status_viagem).toBe("Aguardando");
     const row = toRow(viagemSchema.parse(f));
     expect(row.mc).toBe("000123");
+  });
+  it("reconhece dois números por campo e preserva os documentos no mesmo registro", () => {
+    const form = { ...emptyViagem(), mc: "00123 / 54321", mdf: "00234/65432", via_uf: "AM" as const };
+    const row = toRow(viagemSchema.parse(form));
+    expect(temDoisDocumentos(row.mc)).toBe(true);
+    expect(temDoisDocumentos(row.mdf)).toBe(true);
+    expect(validarDocumentosDuplos(row)).toBeNull();
+    expect(row).toMatchObject({ mc: form.mc, mdf: form.mdf });
+    for (const invalido of ["12345", "12345/", "12345//54321", "12345/54321/9"]) {
+      expect(temDoisDocumentos(invalido)).toBe(false);
+    }
+  });
+
+  it("pede o outro par no cadastro e preserva a edição de registros anteriores", () => {
+    const anterior = { mc: "12345/54321", mdf: null };
+    expect(validarDocumentosDuplos(anterior)?.campo).toBe("mdf");
+    expect(validarDocumentosDuplos({ mc: "12345", mdf: "23456/65432" })?.campo).toBe("mc");
+    expect(validarDocumentosDuplos(anterior, anterior)).toBeNull();
+    expect(validarDocumentosDuplos({ mc: "MC-123" })).toBeNull();
   });
   it("exige campos obrigatórios e rejeita UF inicial no trecho", () => {
     const r = viagemSchema.safeParse({ ...emptyViagem(), mc: "", via_uf: "AM", trecho: ["AM"] });
