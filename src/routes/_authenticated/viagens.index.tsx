@@ -33,6 +33,7 @@ const filtrosDeStatus = {
   Aguardando: { Icon: Hourglass, cor: "bg-amber-300 text-amber-950 hover:bg-amber-400 aria-pressed:bg-amber-400" },
   "Em viagem": { Icon: Truck, cor: "bg-emerald-700 text-white hover:bg-emerald-800 aria-pressed:bg-emerald-800" },
   "Trecho-fluvial": { Icon: Ship, cor: "bg-cyan-700 text-white hover:bg-cyan-800 aria-pressed:bg-cyan-800" },
+  Atrasada: { Icon: Clock3, cor: "bg-red-700 text-white hover:bg-red-800 aria-pressed:bg-red-800" },
   Finalizado: { Icon: CheckCircle2, cor: "bg-blue-700 text-white hover:bg-blue-800 aria-pressed:bg-blue-800" },
 };
 

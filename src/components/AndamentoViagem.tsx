@@ -42,7 +42,7 @@ export function AndamentoViagem({
   compacto?: boolean;
 }) {
   const info = andamento(viagem, agora);
-  const estado = info.finalizada ? "finalizada" : info.atraso > 0 ? "atrasada" : info.inicio ? "em_viagem" : "aguardando";
+  const estado = info.situacao === "no_prazo" || info.situacao === "sem_prazo" ? "em_viagem" : info.situacao;
   const label = {
     finalizada: "Finalizada",
     atrasada: "Atrasada",
@@ -79,6 +79,8 @@ export function AndamentoViagem({
           {info.atraso} {info.atraso === 1 ? "dia" : "dias"} de atraso
           {info.finalizada ? " na conclusão" : ""}
         </p>
+      ) : estado === "atrasada" ? (
+        <p className="font-medium">Atraso registrado no acompanhamento</p>
       ) : info.finalizada && info.previsao && viagem.conclusao_em ? (
         <p>Concluída dentro do prazo</p>
       ) : !info.finalizada && info.previsao ? (

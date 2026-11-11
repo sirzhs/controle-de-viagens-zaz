@@ -199,6 +199,12 @@ describe("persistência do acompanhamento", () => {
         expect((await call("/" + id, "PUT", { ...form, versao: "versão antiga" })).status).toBe(
           409,
         );
+        const observacao = "Atraso informado pela operação";
+        expect((await call("/" + id, "PATCH", { status_viagem: "Atrasada", observacao }, false)).status).toBe(200);
+        const delayed = await (await call("/" + id)).json();
+        expect(delayed).toMatchObject({ status_viagem: "Atrasada", inicio_em: started.inicio_em, prazo_dias: 2 });
+        expect(delayed.acompanhamento.at(-1)).toMatchObject({ status: "Atrasada", observacao });
+        expect(andamento(delayed, started.inicio_em)).toMatchObject({ situacao: "atrasada", atraso: 0 });
         expect((await call("/" + id, "PATCH", { status_viagem: "Finalizado" }, false)).status).toBe(
           200,
         );

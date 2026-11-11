@@ -49,12 +49,12 @@ export function andamento(viagem: AndamentoViagem, now: Date | string = new Date
   const previsao = inicio && prazo ? somarDias(inicio, prazo - 1) : null;
   const atraso = previsao && fim ? Math.max(0, diferencaDias(previsao, fim)) : 0;
   const restante = previsao && fim ? Math.max(0, diferencaDias(fim, previsao)) : null;
-  const situacao = finalizada
+  const situacao: "finalizada" | "atrasada" | "aguardando" | "sem_prazo" | "no_prazo" = finalizada
     ? "finalizada"
-    : !inicio
-      ? "aguardando"
-      : atraso > 0
-        ? "atrasada"
+    : viagem.status_viagem === "Atrasada" || atraso > 0
+      ? "atrasada"
+      : !inicio
+        ? "aguardando"
         : !prazo
           ? "sem_prazo"
           : "no_prazo";

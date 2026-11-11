@@ -15,7 +15,7 @@ export function rotuloTipoMc(tipo: (typeof TIPOS_MC)[number]) {
 export const TIPOS_MOTORISTA = ["Terceiro", "Da casa"] as const;
 export const STATUS_CIOT = ["Pendente", "Emitido", "Cancelado", "Não se aplica"] as const;
 export const MODAIS = ["Rodoviário", "Aquaviário", "Aéreo"] as const;
-export const STATUS_VIAGEM = ["Aguardando", "Em viagem", "Trecho-fluvial", "Finalizado"] as const;
+export const STATUS_VIAGEM = ["Aguardando", "Em viagem", "Trecho-fluvial", "Atrasada", "Finalizado"] as const;
 
 /** Somente dígitos. */
 export const onlyDigits = (v: string) => v.replace(/\D/g, "");
