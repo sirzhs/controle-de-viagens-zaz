@@ -127,3 +127,20 @@ it("oferece documentos e relatórios filtrados sem liberar importação para a e
  expect(screen.queryByRole("button",{name:"Exportar relatório CSV"})).toBeNull();
  client.clear();
 });
+
+it("separa cargas por modal principal sem misturar fluvial, aéreo e rodoviário",async()=>{
+ const rodoviaria={...criarViagem("801"),modal:"Rodoviário" as const};
+ const fluvial={...criarViagem("802"),modal:"Aquaviário" as const};
+ const aerea={...criarViagem("803"),modal:"Aéreo" as const};
+ const client=abrirLista([rodoviaria,fluvial,aerea]);
+ await screen.findByRole("button",{name:"MC 801"});
+ fireEvent.click(screen.getByRole("button",{name:"Cargas: Fluvial"}));
+ expect(screen.getByRole("combobox",{name:"Modal"})).toHaveValue("Aquaviário");
+ expect(screen.getByRole("button",{name:"MC 802"})).toBeVisible();
+ expect(screen.queryByRole("button",{name:"MC 801"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"MC 803"})).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"Cargas: Aéreo"}));
+ expect(screen.getByRole("button",{name:"MC 803"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"Cargas: Todos os transportes"}));
+ expect(screen.getByRole("button",{name:"MC 801"})).toBeVisible();client.clear();
+});

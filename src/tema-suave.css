@@ -335,3 +335,34 @@ header > .max-w-6xl {
 }
 .console-modules > button { border-color: transparent; }
 .console-modules > button[aria-pressed="true"] { box-shadow: 0 2px 8px oklch(0.25 0.04 250 / 0.14); }
+
+/* Área de ferramentas com composição clara e navegação de apoio à operação. */
+.tools-hero {
+  position: relative;
+  color: oklch(0.99 0.005 245);
+  background: linear-gradient(115deg, oklch(0.35 0.13 255), oklch(0.49 0.14 240));
+  border-color: oklch(0.5 0.11 245 / 0.55);
+}
+.tools-hero::after {
+  content: "";
+  position: absolute;
+  width: 20rem;
+  height: 20rem;
+  right: -6rem;
+  top: -10rem;
+  border: 2rem solid oklch(0.9 0.02 235 / 0.08);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.tools-workspace > article { box-shadow: var(--surface-shadow); }
+.tools-guide { background: color-mix(in oklab, var(--primary) 4%, var(--card)); }
+
+.console-transport {
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.console-transport:hover { border-color: var(--primary); }
+.console-transport[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 7%, var(--card));
+  box-shadow: inset 0 -3px 0 var(--primary);
+}

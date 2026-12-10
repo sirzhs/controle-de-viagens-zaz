@@ -1,3 +1,4 @@
+import { FerramentasOperacao } from "@/components/FerramentasOperacao";
 import { CentralNotificacoes } from "@/components/CentralNotificacoes";
 import { avisosViagem } from "@/lib/notificacoes";
 import { ImportarPlanilha } from "@/components/ImportarPlanilha";
@@ -5,7 +6,7 @@ import { RelatoriosDocumentos } from "@/components/RelatoriosDocumentos";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Clock3, Columns3, FileSpreadsheet, FileText, Hourglass, List, Loader2, Plus, Route as RouteIcon, Search, Ship, SlidersHorizontal, Truck } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Plane, Layers3, CheckCircle2, Clock3, Columns3, FileSpreadsheet, FileText, Hourglass, List, Loader2, Plus, Route as RouteIcon, Search, Ship, SlidersHorizontal, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { usePapel, usePermissao } from "@/lib/acesso-client";
 import { Button } from "@/components/ui/button";
@@ -68,7 +69,7 @@ function Lista() {
   const [atualizando, setAtualizando] = useState<string | null>(null);
   const [exportando, setExportando] = useState<"pdf" | "xlsx" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [aba, setAba] = useState<"viagens" | "documentos" | "relatorios" | "avisos">("viagens");
+  const [aba, setAba] = useState<"viagens" | "documentos" | "relatorios" | "avisos" | "ferramentas">("viagens");
   const [avancados, setAvancados] = useState(false);
   const [preferencias, setPreferencias] = useState(lerPreferenciasPainel);
   const [f, setF] = useState({ ...filtrosIniciais });
@@ -78,6 +79,7 @@ function Lista() {
   const bases = useMemo(() => [...new Set([...BASES, ...(q.data ?? []).map((viagem) => viagem.base).filter((base): base is string => !!base)])], [q.data]);
   const contexto = useMemo(() => filtrarViagens(q.data ?? [], { ...f, alerta: "", fase: "todas", status: "", situacao: "" }, agora), [q.data, f, agora]);
   const rows = useMemo(() => filtrarViagens(q.data ?? [], f, agora), [q.data, f, agora]);
+  const contextoModais = useMemo(() => filtrarViagens(q.data ?? [], { ...f, modal: "", fase: "todas", status: "", situacao: "", alerta: "" }, agora), [q.data, f, agora]);
   const avisosPendentes = useMemo(() => (q.data ?? []).flatMap(v => avisosViagem(v, agora)).filter(a => !a.tratado).length, [q.data, agora]);
   const counts = STATUS_VIAGEM.map((status) => [status, (q.data ?? []).filter((viagem) => viagem.status_viagem === status).length] as const);
   const filtrosAtivos = Object.entries(f).some(([chave, valor]) => chave === "fase" ? valor !== "todas" : !!valor);
@@ -119,7 +121,18 @@ function Lista() {
       <div className="flex flex-wrap gap-2">{admin && <ImportarPlanilha />}{cadastrar && <Button asChild className="h-10 rounded-lg"><Link to="/viagens/nova"><Plus aria-hidden="true" /> Nova viagem</Link></Button>}</div>
     </header>
 
-    <nav className="console-modules flex flex-wrap gap-2" aria-label="Módulos da operação">{(["viagens","avisos","documentos","relatorios"] as const).map(a => <button type="button" key={a} aria-pressed={aba===a} onClick={()=>setAba(a)} className="rounded-lg border bg-card px-4 py-2 text-sm font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground">{{viagens:"Operação",documentos:"Documentos",relatorios:"Relatórios",avisos:`Notificações (${avisosPendentes})`}[a]}</button>)}</nav>
+    <nav className="console-modules flex flex-wrap gap-2" aria-label="Módulos da operação">{(["viagens","avisos","documentos","relatorios","ferramentas"] as const).map(a => <button type="button" key={a} aria-pressed={aba===a} onClick={()=>setAba(a)} className="rounded-lg border bg-card px-4 py-2 text-sm font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground">{{viagens:"Operação",documentos:"Documentos",relatorios:"Relatórios",ferramentas:"Ferramentas",avisos:`Notificações (${avisosPendentes})`}[a]}</button>)}</nav>
+
+    {aba !== "ferramentas" && <>
+    <section aria-label="Modal da operação" className="console-transport-grid grid grid-cols-2 gap-2 lg:grid-cols-4">
+      {[{valor:"",nome:"Todos os transportes",Icon:Layers3},{valor:"Rodoviário",nome:"Rodoviário",Icon:Truck},{valor:"Aquaviário",nome:"Fluvial",Icon:Ship},{valor:"Aéreo",nome:"Aéreo",Icon:Plane}].map(({valor,nome,Icon}) => {
+        const total = contextoModais.filter(v => !valor || v.modal === valor).length;
+        return <button key={valor} type="button" aria-label={`Cargas: ${nome}`} aria-pressed={f.modal === valor} className="console-transport flex min-w-0 items-center gap-3 rounded-xl border bg-card p-4 text-left" onClick={() => setF(anterior => ({...anterior,modal:valor,fase:"todas",status:"",situacao:"",alerta:""}))}>
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-5" aria-hidden="true"/></span><span className="min-w-0 flex-1 text-sm font-medium">{nome}</span><strong className="text-xl tabular-nums">{q.data ? total : "—"}</strong>
+        </button>;
+      })}
+    </section>
+    <p className="text-xs text-muted-foreground">Separação pelo modal principal do cadastro. Fluvial corresponde a Aquaviário; os trechos multimodais continuam no acompanhamento.</p>
 
     <div className="console-phases flex flex-wrap gap-1 border-b" role="group" aria-label="Etapas da operação">
       {fases.map((fase) => {
@@ -170,6 +183,8 @@ function Lista() {
       </div>}
     </section>
 
+    </>}
+
     {q.isSuccess && aba === "viagens" && <TorreControle viagens={contexto} agora={agora} onOpen={setSelectedId} onBase={(base) => setF(anterior => ({ ...anterior, base, fase: "todas", status: "", situacao: "", alerta: "" }))} />}
 
     {aba === "viagens" && <div className="flex flex-wrap items-center justify-between gap-3">
@@ -193,7 +208,7 @@ function Lista() {
       </div>
     </div>}
 
-    {q.isPending ? <p role="status" className="flex items-center justify-center gap-2 py-12 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" /> Carregando…</p>
+    {aba === "ferramentas" ? <FerramentasOperacao /> : q.isPending ? <p role="status" className="flex items-center justify-center gap-2 py-12 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" /> Carregando…</p>
       : q.isError ? <div role="alert" className="space-y-3 rounded-xl border bg-card p-6"><p>{q.error.message}</p><Button variant="outline" onClick={() => void q.refetch()}>Tentar novamente</Button></div>
       : aba === "avisos" ? <CentralNotificacoes viagens={contexto} agora={agora} onOpen={setSelectedId} />
       : aba !== "viagens" ? <RelatoriosDocumentos viagens={rows} agora={agora} aba={aba} admin={admin} onOpen={setSelectedId} />

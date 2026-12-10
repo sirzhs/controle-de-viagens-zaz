@@ -1,3 +1,4 @@
+import { AtalhoQualP } from "@/components/FerramentasOperacao";
 import { ParticipantesViagem } from "@/components/ParticipantesViagem";
 import { guardarParticipantes } from "@/lib/cadastros-base-client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -512,6 +513,7 @@ export function ViagemFormView({
             <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-primary">Rota</h2>
+                <div className="mt-3"><AtalhoQualP compacto /></div>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Clique nas UFs do mapa ou use as listas. O mapa representa UFs, sem cálculo de
                   rota.
