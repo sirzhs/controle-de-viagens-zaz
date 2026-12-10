@@ -146,8 +146,8 @@ export function temDoisDocumentos(valor?: string | null): boolean {
 }
 
 export function validarDocumentosDuplos(
-  { mc, mdf }: { mc: string; mdf?: string | null },
-  anterior?: { mc: string; mdf?: string | null },
+  { mc, mdf }: { mc: string; mdf?: string | null | undefined },
+  anterior?: { mc: string; mdf?: string | null | undefined },
 ): { campo: "mc" | "mdf"; mensagem: string } | null {
   if (anterior && mc.trim() === anterior.mc.trim() && (mdf?.trim() ?? "") === (anterior.mdf?.trim() ?? "")) {
     return null;

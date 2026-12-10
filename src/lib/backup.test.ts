@@ -182,7 +182,7 @@ it("rejeita arquivos inválidos e não grava uma restauração parcial", async (
   expect(await target.db.all("SELECT documento FROM viagem_usuarios")).toEqual([]);
 });
 
-it("zera viagens, compartilhamentos, equipe e sessões somente com confirmação administrativa", async () => {
+it("apaga viagens e compartilhamentos com confirmação administrativa e preserva usuários e sessões", async () => {
   const backup = await sampleBackup();
   const target = setup();
   expect((await target.call("/restaurar", { backup, substituir: false, confirmar: true })).status).toBe(200);
@@ -190,28 +190,31 @@ it("zera viagens, compartilhamentos, equipe e sessões somente com confirmação
   await target.db.run("INSERT INTO viagem_equipe_sessoes VALUES ('equipe-token', 'equipe', ?, 'v1', 9999999999999)", doc);
   await target.db.run("INSERT INTO viagem_compartilhamentos VALUES (?, 'link-token', '2099-01-01')", id);
   await target.db.run("INSERT INTO viagens SELECT 'outra-viagem', 'outro', data, registro, created_at, updated_at FROM viagens LIMIT 1");
-  expect((await target.call("/zerar", { confirmar: "APAGAR TUDO" }, false)).status).toBe(403);
+  expect((await target.call("/zerar", { confirmar: "APAGAR VIAGENS" }, false)).status).toBe(403);
   expect((await target.call("/zerar", { confirmar: true })).status).toBe(400);
   expect(await target.db.all("SELECT id FROM viagens WHERE owner_id = 'viagens'")).toHaveLength(1);
   const foreign = new Request("https://test.invalid/api/backup/zerar", {
     method: "POST", headers: { Origin: "https://outro.invalid", "Content-Type": "application/json" },
-    body: JSON.stringify({ confirmar: "APAGAR TUDO" }),
+    body: JSON.stringify({ confirmar: "APAGAR VIAGENS" }),
   });
   expect((await backupApi(foreign, target.db, "viagens", true, "admin", "equipe")).status).toBe(403);
-  expect((await target.call("/zerar", { confirmar: "APAGAR TUDO" })).status).toBe(200);
-  for (const tabela of ["viagem_compartilhamentos", "viagem_equipe_sessoes", "viagem_usuarios", "viagem_sessions"]) {
-    expect(await target.db.all("SELECT * FROM " + tabela)).toHaveLength(0);
-  }
+  expect((await target.call("/zerar", { confirmar: "APAGAR VIAGENS" })).status).toBe(200);
+  expect(await target.db.all("SELECT * FROM viagem_compartilhamentos")).toHaveLength(0);
+  expect(await target.db.all("SELECT documento FROM viagem_usuarios")).toEqual([{ documento: doc }]);
+  expect(await target.db.all("SELECT token_hash FROM viagem_equipe_sessoes")).toEqual([{ token_hash: "equipe-token" }]);
+  expect(await target.db.all("SELECT token_hash FROM viagem_sessions")).toEqual([{ token_hash: "admin-token" }]);
   expect(await target.db.all("SELECT id FROM viagens")).toEqual([{ id: "outra-viagem" }]);
-  expect((await target.call("/zerar", { confirmar: "APAGAR TUDO" })).status).toBe(200);
+  expect((await target.call("/zerar", { confirmar: "APAGAR VIAGENS" })).status).toBe(200);
 });
 
 it("reverte toda a exclusão quando uma operação falha", async () => {
   const backup = await sampleBackup();
   const target = setup();
   await target.call("/restaurar", { backup, substituir: false, confirmar: true });
-  target.sql.exec("CREATE TRIGGER impedir_exclusao BEFORE DELETE ON viagem_usuarios BEGIN SELECT RAISE(ABORT, 'falha de teste'); END");
-  expect((await target.call("/zerar", { confirmar: "APAGAR TUDO" })).status).toBe(500);
+  await target.db.run("INSERT INTO viagem_compartilhamentos VALUES (?, 'link-token', '2099-01-01')", id);
+  target.sql.exec("CREATE TRIGGER impedir_exclusao BEFORE DELETE ON viagens BEGIN SELECT RAISE(ABORT, 'falha de teste'); END");
+  expect((await target.call("/zerar", { confirmar: "APAGAR VIAGENS" })).status).toBe(500);
   expect(await target.db.all("SELECT id FROM viagens")).toHaveLength(1);
   expect(await target.db.all("SELECT documento FROM viagem_usuarios")).toHaveLength(1);
+  expect(await target.db.all("SELECT token_hash FROM viagem_compartilhamentos")).toEqual([{ token_hash: "link-token" }]);
 });

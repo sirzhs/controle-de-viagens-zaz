@@ -125,8 +125,8 @@ export async function backupApi(
       const payload = await readJson(request, 1024);
       if (!payload.ok) return reply({ erro: "Confirmação inválida." }, payload.status);
       const body = payload.data as { confirmar?: unknown } | null;
-      if (body?.confirmar !== "APAGAR TUDO")
-        return reply({ erro: "Digite APAGAR TUDO para confirmar a exclusão definitiva." }, 400);
+      if (body?.confirmar !== "APAGAR VIAGENS")
+        return reply({ erro: "Digite APAGAR VIAGENS para confirmar a exclusão definitiva." }, 400);
       if (!db.batch)
         return reply({ erro: "A exclusão transacional ainda não está disponível." }, 503);
       await db.batch([
@@ -135,9 +135,6 @@ export async function backupApi(
           values: [owner],
         },
         { sql: "DELETE FROM viagens WHERE owner_id = ?", values: [owner] },
-        { sql: "DELETE FROM viagem_equipe_sessoes WHERE owner_id = ?", values: [userOwner] },
-        { sql: "DELETE FROM viagem_usuarios WHERE owner_id = ?", values: [userOwner] },
-        { sql: "DELETE FROM viagem_sessions WHERE owner_id = ?", values: [userOwner] },
       ]);
       return reply({ zerado: true });
     }

@@ -137,6 +137,9 @@ function Lista() {
       <section aria-label="Filtros e exportação" className="space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal className="size-4 text-primary" aria-hidden="true" /> Filtros e exportação</h2>
+          {Object.values(f).some(Boolean) && (
+            <Button type="button" variant="ghost" onClick={() => setF(filtrosIniciais)}>Limpar filtros</Button>
+          )}
           {admin && <div className="flex flex-wrap gap-2">
             {(["pdf", "xlsx"] as const).map((formato) => {
               const Icon = formato === "pdf" ? FileText : FileSpreadsheet;
@@ -190,7 +193,7 @@ function Lista() {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold tracking-tight">Viagens registradas</h2>
-        {q.data && <p className="text-sm tabular-nums text-muted-foreground">{rows.length} de {q.data.length} viagens</p>}
+        {q.data && <p role="status" aria-live="polite" className="text-sm tabular-nums text-muted-foreground">{rows.length} de {q.data.length} viagens</p>}
       </div>
 
       {q.isPending ? (

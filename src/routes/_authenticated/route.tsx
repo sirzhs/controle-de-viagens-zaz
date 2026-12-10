@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DatabaseBackup, LogOut, Moon, Sun, UsersRound } from "lucide-react";
+import { DatabaseBackup, Route as RouteIcon, LogOut, Moon, Sun, UsersRound } from "lucide-react";
 import logoZaz from "@/assets/logo-zaz.webp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +56,10 @@ function Layout() {
           </Link>
           {role && (
             <nav aria-label="Menu do sistema" className="flex flex-wrap items-center gap-1 sm:ml-auto">
+              <Link to="/viagens" activeOptions={{ exact: true }} activeProps={{ className: "bg-white/15" }}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300">
+                <RouteIcon className="size-4" aria-hidden="true" /> Viagens
+              </Link>
               {role === "admin" && <>
                 <Link to="/usuarios" activeProps={{ className: "bg-white/15" }}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300">

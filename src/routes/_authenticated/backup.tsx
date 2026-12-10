@@ -170,22 +170,21 @@ function PainelBackup() {
         )}
       </section>
       <section className="space-y-3 rounded-lg border border-destructive bg-card p-4">
-        <h2 className="font-semibold text-destructive">Zerar todos os dados</h2>
+        <h2 className="font-semibold text-destructive">Apagar todas as viagens</h2>
         <p className="text-sm text-muted-foreground">
-          Apaga definitivamente todas as viagens, históricos, links compartilhados e usuários da equipe.
-          As sessões serão encerradas. O acesso administrativo será mantido.
+          Apaga definitivamente todas as viagens, seus históricos e os links compartilhados.
         </p>
         <AlertDialog onOpenChange={() => setConfirmacaoExclusao("")}>
           <AlertDialogTrigger asChild>
-            <Button variant="destructive" disabled={!!ocupado}>Apagar todos os dados</Button>
+            <Button variant="destructive" disabled={!!ocupado}>Apagar todas as viagens</Button>
           </AlertDialogTrigger>
           <AlertDialogContent
             onEscapeKeyDown={(event) => { if (ocupado === "zerar") event.preventDefault(); }}>
             <AlertDialogHeader>
-              <AlertDialogTitle>Apagar tudo e zerar o sistema?</AlertDialogTitle>
+              <AlertDialogTitle>Apagar todas as viagens?</AlertDialogTitle>
               <AlertDialogDescription>
-                Esta ação é definitiva e afeta todos os registros, inclusive os ocultos pelos filtros.
-                Digite APAGAR TUDO e confirme para excluir as viagens e os usuários da equipe.
+                Esta ação é definitiva e inclui as viagens ocultas pelos filtros.
+                Digite APAGAR VIAGENS e confirme para excluir todas as viagens e seus históricos.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <label htmlFor="confirmacao-exclusao" className="text-sm font-medium">Confirmação da exclusão</label>
@@ -194,13 +193,15 @@ function PainelBackup() {
             {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
             <AlertDialogFooter>
               <AlertDialogCancel disabled={!!ocupado}>Cancelar</AlertDialogCancel>
-              <Button variant="destructive" disabled={!!ocupado || confirmacaoExclusao !== "APAGAR TUDO"}
+              <Button variant="destructive" disabled={!!ocupado || confirmacaoExclusao !== "APAGAR VIAGENS"}
                 onClick={() => void executar("zerar", async () => {
                   await zerarDados(confirmacaoExclusao);
-                  qc.clear();
-                  window.location.assign("/");
+                  await qc.cancelQueries({ queryKey: ["viagens"] });
+                  qc.removeQueries({ queryKey: ["viagens"] });
+                  await navigate({ to: "/viagens", replace: true, resetScroll: true });
+                  toast.success("Todas as viagens foram apagadas.");
                 })}>
-                {ocupado === "zerar" ? "Apagando…" : "Confirmar exclusão de tudo"}
+                {ocupado === "zerar" ? "Apagando…" : "Confirmar exclusão das viagens"}
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>

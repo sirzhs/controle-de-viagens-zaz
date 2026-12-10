@@ -346,3 +346,10 @@ main li.bg-card:has(> dl) > div:last-child > p {
     height: 1.5rem;
   }
 }
+
+@media (pointer: coarse) {
+  main :is(button, select, input:not([type="checkbox"]):not([type="radio"])),
+  header nav :is(a, button) {
+    min-height: 44px;
+  }
+}
