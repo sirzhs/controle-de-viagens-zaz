@@ -1,3 +1,5 @@
+import { ocorrenciaSchema } from "./ocorrencias.ts";
+import { eventoAuditoriaSchema } from "./auditoria.ts";
 import { z } from "zod";
 import { documentoValido, permissoesValidas } from "./equipe.ts";
 import { dataValida } from "./acompanhamento.ts";
@@ -66,7 +68,8 @@ function validarBackup(input: unknown, adminId: string): Backup {
       if (value === null && key !== "prazo_dias") delete form[key];
     const base = viagemSchema.safeParse(form);
     const tracking = acompanhamento.safeParse(trip.registro);
-    if (!base.success || !tracking.success || base.data.data !== trip.data) {
+    const extras = z.object({ ocorrencias: z.array(ocorrenciaSchema).max(100).optional(), auditoria: z.array(eventoAuditoriaSchema).max(10000).optional() }).safeParse(trip.registro);
+    if (!base.success || !tracking.success || !extras.success || base.data.data !== trip.data) {
       throw new Error("O arquivo contém uma viagem com dados inválidos.");
     }
     if (
@@ -76,7 +79,7 @@ function validarBackup(input: unknown, adminId: string): Backup {
     ) {
       throw new Error("O arquivo contém uma conclusão anterior ao início.");
     }
-    trip.registro = { ...trip.registro, ...toRow(base.data), ...tracking.data };
+    trip.registro = { ...trip.registro, ...toRow(base.data), ...tracking.data, ...extras.data };
   }
   ids.clear();
   for (const user of backup.usuarios) {

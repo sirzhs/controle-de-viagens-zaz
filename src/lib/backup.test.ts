@@ -76,6 +76,8 @@ async function sampleBackup() {
         status_viagem: "Em viagem",
       }),
     ),
+    ocorrencias: [{ id: crypto.randomUUID(), tipo: "Operacional", descricao: "Teste de preservação", responsavel: "Equipe", prazo: "2026-11-12", criada_em: "2026-11-10T12:00:00.000Z", criada_por: "Administração", resolucao: "", resolvida_em: null, resolvida_por: "" }],
+    auditoria: [{ id: crypto.randomUUID(), em: "2026-11-10T12:00:00.000Z", ator: { id: "administracao", nome: "Administração", papel: "admin" }, acao: "Cadastro", alteracoes: [] }],
     inicio_em: "2026-11-10",
     fuso_horario: "America/Manaus",
     acompanhamento: [

@@ -54,7 +54,7 @@ function call(path: string, method = "GET", body?: unknown, cookie = "") {
     db,
     owner,
     config,
-    ({ papel, permissoes }) =>
+    ({ papel, permissoes, ator }) =>
       path.startsWith("/api/usuarios")
         ? equipeApi(
             request,
@@ -64,7 +64,7 @@ function call(path: string, method = "GET", body?: unknown, cookie = "") {
             adminDocumento(config),
             config.EQUIPE_PEPPER,
           )
-        : viagensApi(request, db, owner, papel === "admin", permissoes),
+        : viagensApi(request, db, owner, papel === "admin", permissoes, ator),
     null,
     false,
     true,
@@ -228,6 +228,8 @@ describe("usuários e permissões", () => {
     expect((await call(path, "PATCH", { status_viagem: "Em viagem" }, team)).status).toBe(403);
     expect((await call(path, "PUT", alteracao, team)).status).toBe(200);
     const saved = await (await call(path, "GET", undefined, admin)).json();
+    expect(saved.auditoria.at(-1).ator.nome).toBe(user.nome);
+    expect(saved.auditoria.at(-1).ator.id).not.toContain(user.documento);
     expect(saved).toMatchObject({ trecho: ["PA"], status_viagem: "Aguardando", prazo_dias: 5, motorista_cpf: user.documento });
   });
 

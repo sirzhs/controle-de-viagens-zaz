@@ -71,11 +71,11 @@ async function handle(request: Request, env: Environment): Promise<Response> {
       db,
       owner,
       env,
-      ({ papel, permissoes }) => pathname === "/api/backup" || pathname.startsWith("/api/backup/")
+      ({ papel, permissoes, ator }) => pathname === "/api/backup" || pathname.startsWith("/api/backup/")
         ? backupApi(request, db, owner, papel === "admin", adminDocumento(env))
         : pathname === "/api/usuarios" || pathname.startsWith("/api/usuarios/")
         ? equipeApi(request, db, owner, papel === "admin", adminDocumento(env), env.EQUIPE_PEPPER)
-        : viagensApi(request, db, owner, papel === "admin", permissoes),
+        : viagensApi(request, db, owner, papel === "admin", permissoes, ator),
       null,
       false,
       true,

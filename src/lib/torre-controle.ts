@@ -1,11 +1,16 @@
+import { fusoViagem, hojeNoFuso } from "./fusos";
 import { comparativoViagem } from "./operacao";
 import { correspondeAlerta } from "./viagens-painel";
 import { temDoisDocumentos } from "./viagens";
 import type { Viagem } from "./viagens-api";
 
 export function pendenciasViagem(v: Viagem, agora: Date) {
-  if (v.status_viagem === "Finalizado") return [];
-  const itens: { motivo: string; prioridade: number }[] = [];
+  const ocorrenciasAbertas = (v.ocorrencias ?? []).filter(o => !o.resolvida_em);
+  const quantidadeOcorrencias = v.ocorrencias ? ocorrenciasAbertas.length : v.ocorrencias_abertas ?? 0;
+  const menorPrazo = v.ocorrencias ? ocorrenciasAbertas.map(o=>o.prazo).sort()[0] : v.prazo_ocorrencia;
+  const ocorrencias = quantidadeOcorrencias ? [{ motivo: `${quantidadeOcorrencias} ocorrência(s) aberta(s)`, prioridade: menorPrazo && menorPrazo < hojeNoFuso(fusoViagem(v), agora) ? 3 : 2 }] : [];
+  if (v.status_viagem === "Finalizado") return ocorrencias;
+  const itens: { motivo: string; prioridade: number }[] = [...ocorrencias];
   if (correspondeAlerta(v, "atrasada", agora)) itens.push({ motivo: "Viagem atrasada", prioridade: 3 });
   if (correspondeAlerta(v, "vence_hoje", agora)) itens.push({ motivo: "Prazo vence hoje", prioridade: 2 });
   if (!v.mdf?.trim()) itens.push({ motivo: "MDF não informado", prioridade: 1 });

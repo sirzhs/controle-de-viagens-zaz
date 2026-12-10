@@ -1,9 +1,10 @@
+import type { AtorAuditoria } from "./auditoria.ts";
 import type { ViagensDb } from "./viagens-store.ts";
 import { normalizarDocumento, permissoesValidas, type Permissao } from "./equipe.ts";
 import { isForeignRequest, readJson } from "./request-security.ts";
 
 export type Papel = "admin" | "equipe";
-export type Sessao = { papel: Papel; permissoes: Permissao[] };
+export type Sessao = { papel: Papel; permissoes: Permissao[]; ator?: AtorAuditoria };
 export type Credenciais = {
   ADMIN_CNPJ?: string | undefined;
   EQUIPE_PEPPER?: string | undefined;
@@ -106,17 +107,17 @@ async function sessaoAtual(request: Request, db: ViagensDb, owner: string, crede
     "SELECT 1 FROM viagem_sessions WHERE token_hash = ? AND owner_id = ? AND role = 'admin' AND expires_at > ?",
     await sessionDigest(token, credentials), owner, now,
   );
-  if (admin) return { papel: "admin", permissoes: [] };
+  if (admin) return { papel: "admin", permissoes: [], ator: { id: "administracao", nome: "Administração", papel: "admin" } };
   if (!pepper) return null;
-  const [team] = await db.all<{ permissoes: string }>(
-    `SELECT u.permissoes FROM viagem_equipe_sessoes s JOIN viagem_usuarios u
+  const [team] = await db.all<{ permissoes: string; nome: string; documento: string }>(
+    `SELECT u.permissoes, u.nome, u.documento FROM viagem_equipe_sessoes s JOIN viagem_usuarios u
         ON u.owner_id = s.owner_id AND u.documento = s.documento AND u.versao = s.versao
      WHERE s.token_hash = ? AND s.owner_id = ? AND s.expires_at > ? AND u.ativo = 1`,
     await digestEquipe(token, pepper), owner, now,
   );
   if (!team) return null;
   const permissions: unknown = JSON.parse(team.permissoes);
-  return permissoesValidas(permissions) ? { papel: "equipe", permissoes: permissions } : null;
+  return permissoesValidas(permissions) ? { papel: "equipe", permissoes: permissions, ator: { id: await digest(owner + ":" + team.documento), nome: team.nome, papel: "equipe" } } : null;
 }
 
 async function revoke(request: Request, db: ViagensDb, owner: string, credentials: Credenciais | null, pepper?: string) {

@@ -1,3 +1,6 @@
+import { registrarAuditoria, type AtorAuditoria, type EventoAuditoria } from "./auditoria.ts";
+import type { Ocorrencia } from "./ocorrencias.ts";
+import { ocorrenciasApi } from "./ocorrencias-store.ts";
 import { importarViagens } from "./importacao-store.ts";
 import { aplicarAcompanhamento, atualizacaoSchema, type RegistroAcompanhado } from "./acompanhamento-store.ts";
 import type { AndamentoViagem } from "./acompanhamento.ts";
@@ -8,7 +11,7 @@ import { gerenciarCompartilhamento } from "./compartilhamentos.ts";
 import { maskCpfForList, toRow, validarDocumentosDuplos, viagemSchema } from "./viagens.ts";
 
 export type ViagemRow = ReturnType<typeof toRow>;
-export type Viagem = ViagemRow & AndamentoViagem & { id: string; created_at: string; updated_at: string };
+export type Viagem = ViagemRow & AndamentoViagem & { id: string; created_at: string; updated_at: string; ocorrencias?: Ocorrencia[]; ocorrencias_abertas?: number; prazo_ocorrencia?: string | null; auditoria?: EventoAuditoria[] };
 type Bind = string;
 
 export type DbOperation = { sql: string; values: string[] };
@@ -30,10 +33,13 @@ function reply(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-export async function viagensApi(request: Request, db: ViagensDb, owner: string | null, admin: boolean, permissoes: Permissao[] = []) {
+export async function viagensApi(request: Request, db: ViagensDb, owner: string | null, admin: boolean, permissoes: Permissao[] = [], ator?: AtorAuditoria) {
   if (!owner) return reply({ erro: "Acesso restrito." }, 401);
+  const autor: AtorAuditoria = ator ?? { id: "sistema", nome: admin ? "Administração" : "Equipe (sem identificação)", papel: admin ? "admin" : "equipe" };
   const url = new URL(request.url);
-  if (url.pathname === "/api/viagens/importacao") return importarViagens(request, db, owner, admin);
+  if (url.pathname === "/api/viagens/importacao") return importarViagens(request, db, owner, admin, autor);
+  const ocorrenciaRoute = /^\/api\/viagens\/([a-f0-9-]{36})\/ocorrencias$/.exec(url.pathname);
+  if (ocorrenciaRoute) return ocorrenciasApi(request, db, owner, ocorrenciaRoute[1]!, admin, permissoes, autor);
   const route = /^\/api\/viagens(?:\/([a-f0-9-]{36})(\/compartilhamento)?)?$/.exec(url.pathname);
   if (!route) return reply({ erro: "Endereço inválido." }, 404);
   const id = route[1];
@@ -57,6 +63,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
         if (!trip) return reply(null);
         const record = unpack(trip);
         if (!admin && record.motorista_cpf) record.motorista_cpf = maskCpfForList(record.motorista_cpf);
+        if (!admin) delete record.auditoria;
         return reply(record);
       }
       const rows = await db.all<Stored>(
@@ -67,6 +74,11 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
         // Keep only the digits that the list is intended to display.
         if (trip.motorista_cpf) trip.motorista_cpf = maskCpfForList(trip.motorista_cpf);
         delete trip.acompanhamento;
+        delete trip.auditoria;
+        const abertas = (trip.ocorrencias ?? []).filter(o => !o.resolvida_em);
+        trip.ocorrencias_abertas = abertas.length;
+        trip.prazo_ocorrencia = abertas.map(o=>o.prazo).sort()[0] ?? null;
+        delete trip.ocorrencias;
         return trip;
       }));
     }
@@ -111,6 +123,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
         return reply({ erro: (error as Error).message }, 400);
       }
       if (updated === original) return reply({ id });
+      updated = registrarAuditoria(original, updated, autor, update.observacao ? "Atualização com observação: " + update.observacao : "Atualização de andamento", now);
       const changes = await db.run(
         "UPDATE viagens SET registro = ?, updated_at = ? WHERE owner_id = ? AND id = ? AND registro = ?",
         JSON.stringify(updated), now, owner, id, current.registro,
@@ -164,6 +177,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       } catch (error) {
         return reply({ erro: (error as Error).message }, 400);
       }
+      updated = registrarAuditoria(original, updated, autor, "Edição da viagem", now);
       const changes = await db.run(
         "UPDATE viagens SET data = ?, registro = ?, updated_at = ? WHERE owner_id = ? AND id = ? AND registro = ?",
         row.data, JSON.stringify(updated), now, owner, id, current.registro,
@@ -188,6 +202,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
         return reply({ erro: (error as Error).message }, 400);
       }
     }
+    createdRecord = registrarAuditoria(null, createdRecord, autor, "Cadastro da viagem", now);
     const created = crypto.randomUUID();
     await db.run(
       "INSERT INTO viagens (id, owner_id, data, registro, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",

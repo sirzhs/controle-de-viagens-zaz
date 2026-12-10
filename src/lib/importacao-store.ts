@@ -1,3 +1,4 @@
+import { registrarAuditoria, type AtorAuditoria } from "./auditoria.ts";
 import type { ViagensDb } from "./viagens-store.ts";
 import { viagemSchema, toRow, validarDocumentosDuplos } from "./viagens.ts";
 import { dataValida } from "./acompanhamento.ts";
@@ -8,6 +9,7 @@ export async function importarViagens(
   db: ViagensDb,
   owner: string,
   admin: boolean,
+  ator: AtorAuditoria = { id: "administracao", nome: "Administração", papel: "admin" },
 ) {
   const resposta = (erro: string, status: number) => Response.json({ erro }, { status });
   if (!admin) return resposta("Somente a administração pode importar planilhas.", 403);
@@ -48,7 +50,7 @@ export async function importarViagens(
     const values = rows.flatMap((r) => [
       crypto.randomUUID(),
       r.data,
-      JSON.stringify({ ...r, mc: chaveMc(r.mc) }),
+      JSON.stringify(registrarAuditoria(null, { ...r, mc: chaveMc(r.mc) }, ator, "Cadastro por importação CSV", now)),
       chaveMc(r.mc),
     ]);
     const changes = await db.run(sql, ...values, owner, now, now, owner);

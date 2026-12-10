@@ -17,3 +17,10 @@ it("não infere pontualidade quando faltam datas e calcula prazo inclusivo",()=>
  const resumo=resumoOperacao([concluida,{...concluida,id:"2",conclusao_em:"2026-12-02"},{...concluida,id:"3",conclusao_em:"2026-12-03"}],agora);
  expect(resumo.avaliadas).toBe(2);expect(resumo.noPrazo).toBe(1);expect(resumo.concluidas).toBe(3);
 });
+
+it("mantém ocorrências abertas de viagens concluídas na fila e prioriza prazo vencido",()=>{
+ const concluida={...v,status_viagem:"Finalizado" as const,ocorrencias_abertas:1,prazo_ocorrencia:"2026-12-09"};
+ const resumo=resumoOperacao([concluida],agora);
+ expect(resumo.pendencias).toHaveLength(1);
+ expect(resumo.pendencias[0]?.itens).toContainEqual({motivo:"1 ocorrência(s) aberta(s)",prioridade:3});
+});

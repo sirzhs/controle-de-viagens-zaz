@@ -65,11 +65,11 @@ export function localViagens(): Plugin {
         const direct = await getAcessoDireto(db);
         const sessionOwner = direct ? "local:direto" : "local";
         response = await withAcesso(request, db, sessionOwner, process.env,
-          ({ papel, permissoes }) => pathname === "/api/backup" || pathname.startsWith("/api/backup/")
+          ({ papel, permissoes, ator }) => pathname === "/api/backup" || pathname.startsWith("/api/backup/")
             ? backupApi(request, db, "local", papel === "admin", adminDocumento(process.env), sessionOwner)
             : pathname === "/api/usuarios" || pathname.startsWith("/api/usuarios/")
             ? equipeApi(request, db, sessionOwner, papel === "admin", adminDocumento(process.env), process.env["EQUIPE_PEPPER"])
-            : viagensApi(request, db, "local", papel === "admin", permissoes), direct, !direct);
+            : viagensApi(request, db, "local", papel === "admin", permissoes, ator), direct, !direct);
       }
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(await response.text());
