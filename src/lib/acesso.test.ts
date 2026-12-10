@@ -167,7 +167,7 @@ describe("acesso administrativo", () => {
           request("/api/viagens", {
             method: "POST",
             headers,
-            body: JSON.stringify({ mc: "é".repeat(8500) }),
+            body: JSON.stringify({ mc: "é".repeat(17000) }),
           }),
         )
       ).status,

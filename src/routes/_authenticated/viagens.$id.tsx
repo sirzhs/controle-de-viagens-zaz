@@ -1,3 +1,4 @@
+import { OperacaoViagem } from "@/components/OperacaoViagem";
 import { useState } from "react";
 import { usePapel, usePermissao } from "@/lib/acesso-client";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -146,7 +147,7 @@ function DetalheViagem() {
           </AlertDialog>
         )}
       </div>
-      <div className="mb-5"><EtapasViagem viagem={q.data} /></div>
+      <div className="mb-5 space-y-4"><OperacaoViagem viagem={q.data} /><EtapasViagem viagem={q.data} /></div>
       <AcompanhamentoViagem key={q.data.updated_at} viagem={q.data} onSaved={voltarInicio} />
 
     </div>

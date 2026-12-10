@@ -1,4 +1,4 @@
-import { andamento } from "./acompanhamento";
+import { comparativoViagem } from "./operacao";
 import { correspondeAlerta } from "./viagens-painel";
 import { temDoisDocumentos } from "./viagens";
 import type { Viagem } from "./viagens-api";
@@ -30,7 +30,7 @@ export function resumoOperacao(viagens: Viagem[], agora: Date) {
     bases.set(nome, b);
   }
   const concluidas = viagens.filter(v => v.status_viagem === "Finalizado");
-  const avaliadas = concluidas.filter(v => !!v.conclusao_em && !!andamento(v, agora).previsao);
-  const noPrazo = avaliadas.filter(v => andamento(v, agora).atraso === 0).length;
+  const avaliadas = concluidas.filter(v => comparativoViagem(v).desvioFim !== null);
+  const noPrazo = avaliadas.filter(v => comparativoViagem(v).desvioFim! <= 0).length;
   return { pendencias, bases: [...bases.values()].sort((a,b) => b.atrasadas-a.atrasadas || b.ativas-a.ativas || a.nome.localeCompare(b.nome)), concluidas: concluidas.length, avaliadas: avaliadas.length, noPrazo };
 }

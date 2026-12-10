@@ -1,3 +1,4 @@
+import { OperacaoViagem } from "@/components/OperacaoViagem";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Loader2 } from "lucide-react";
@@ -42,6 +43,7 @@ export function DetalhesViagemPainel({ id, onClose }: { id: string | null; onClo
               ["Porto", viagem.porto],
             ].map(([nome, valor]) => <div key={nome} className="min-w-0"><dt className="text-xs text-muted-foreground">{nome}</dt><dd className="mt-1 break-words font-medium">{valor || "—"}</dd></div>)}
           </dl>
+          <OperacaoViagem viagem={viagem} />
           <EtapasViagem viagem={viagem} />
           <AcompanhamentoViagem key={viagem.updated_at} viagem={viagem} onSaved={async () => {
             await qc.invalidateQueries({ queryKey: ["viagens"] });

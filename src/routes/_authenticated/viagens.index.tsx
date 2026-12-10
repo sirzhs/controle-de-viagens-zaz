@@ -1,3 +1,5 @@
+import { ImportarPlanilha } from "@/components/ImportarPlanilha";
+import { RelatoriosDocumentos } from "@/components/RelatoriosDocumentos";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -64,6 +66,7 @@ function Lista() {
   const [atualizando, setAtualizando] = useState<string | null>(null);
   const [exportando, setExportando] = useState<"pdf" | "xlsx" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [aba, setAba] = useState<"viagens" | "documentos" | "relatorios">("viagens");
   const [avancados, setAvancados] = useState(false);
   const [preferencias, setPreferencias] = useState(lerPreferenciasPainel);
   const [f, setF] = useState({ ...filtrosIniciais });
@@ -110,8 +113,10 @@ function Lista() {
   return <div className="space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div><p className="mb-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">Operação ZAZ</p><h1 className="text-2xl font-semibold tracking-tight">Central de viagens</h1></div>
-      {cadastrar && <Button asChild className="h-10 rounded-lg"><Link to="/viagens/nova"><Plus aria-hidden="true" /> Nova viagem</Link></Button>}
+      <div className="flex flex-wrap gap-2">{admin && <ImportarPlanilha />}{cadastrar && <Button asChild className="h-10 rounded-lg"><Link to="/viagens/nova"><Plus aria-hidden="true" /> Nova viagem</Link></Button>}</div>
     </header>
+
+    <nav className="console-modules flex flex-wrap gap-2" aria-label="Módulos da operação">{(["viagens","documentos","relatorios"] as const).map(a => <button type="button" key={a} aria-pressed={aba===a} onClick={()=>setAba(a)} className="rounded-lg border bg-card px-4 py-2 text-sm font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground">{{viagens:"Operação",documentos:"Documentos",relatorios:"Relatórios"}[a]}</button>)}</nav>
 
     <div className="console-phases flex flex-wrap gap-1 border-b" role="group" aria-label="Etapas da operação">
       {fases.map((fase) => {
@@ -162,9 +167,9 @@ function Lista() {
       </div>}
     </section>
 
-    {q.isSuccess && <TorreControle viagens={contexto} agora={agora} onOpen={setSelectedId} onBase={(base) => setF(anterior => ({ ...anterior, base, fase: "todas", status: "", situacao: "", alerta: "" }))} />}
+    {q.isSuccess && aba === "viagens" && <TorreControle viagens={contexto} agora={agora} onOpen={setSelectedId} onBase={(base) => setF(anterior => ({ ...anterior, base, fase: "todas", status: "", situacao: "", alerta: "" }))} />}
 
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    {aba === "viagens" && <div className="flex flex-wrap items-center justify-between gap-3">
       <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{q.data ? `${rows.length} de ${q.data.length} viagens` : "Carregando viagens…"}</p>
       <div className="flex flex-wrap items-center gap-3">
         {preferencias.modo === "lista" && <details className="relative"><summary className="cursor-pointer rounded-lg border bg-card px-3 py-2 text-sm">Colunas</summary>
@@ -183,10 +188,11 @@ function Lista() {
           })}
         </div>
       </div>
-    </div>
+    </div>}
 
     {q.isPending ? <p role="status" className="flex items-center justify-center gap-2 py-12 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" /> Carregando…</p>
       : q.isError ? <div role="alert" className="space-y-3 rounded-xl border bg-card p-6"><p>{q.error.message}</p><Button variant="outline" onClick={() => void q.refetch()}>Tentar novamente</Button></div>
+      : aba !== "viagens" ? <RelatoriosDocumentos viagens={rows} agora={agora} aba={aba} admin={admin} onOpen={setSelectedId} />
       : !rows.length ? <div className="rounded-xl border border-dashed bg-card p-8 text-center"><RouteIcon className="mx-auto mb-3 size-6 text-primary" aria-hidden="true" /><p className="font-medium">{q.data.length ? "Nenhuma viagem corresponde aos filtros" : "Nenhuma viagem cadastrada"}</p>{filtrosAtivos && <Button className="mt-4" variant="outline" onClick={() => setF({ ...filtrosIniciais })}>Limpar filtros</Button>}</div>
       : preferencias.modo === "lista" ? <TabelaViagens viagens={rows} agora={agora} colunas={preferencias.colunas} ocupado={!!atualizando} podeAtualizar={atualizarStatus} onOpen={setSelectedId} onStatus={changeStatus} />
       : <div className={cn("viagens-quadro grid items-start gap-4", !f.status && "md:grid-cols-2 xl:grid-cols-4")}>

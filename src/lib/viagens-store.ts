@@ -1,3 +1,4 @@
+import { importarViagens } from "./importacao-store.ts";
 import { aplicarAcompanhamento, atualizacaoSchema, type RegistroAcompanhado } from "./acompanhamento-store.ts";
 import type { AndamentoViagem } from "./acompanhamento.ts";
 import { fusoViagem } from "./fusos.ts";
@@ -32,6 +33,7 @@ function reply(data: unknown, status = 200) {
 export async function viagensApi(request: Request, db: ViagensDb, owner: string | null, admin: boolean, permissoes: Permissao[] = []) {
   if (!owner) return reply({ erro: "Acesso restrito." }, 401);
   const url = new URL(request.url);
+  if (url.pathname === "/api/viagens/importacao") return importarViagens(request, db, owner, admin);
   const route = /^\/api\/viagens(?:\/([a-f0-9-]{36})(\/compartilhamento)?)?$/.exec(url.pathname);
   if (!route) return reply({ erro: "Endereço inválido." }, 404);
   const id = route[1];
@@ -84,7 +86,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
     if (!admin && !permitido) {
       return reply({ erro: "Você não tem permissão para esta operação." }, 403);
     }
-    const payload = await readJson(request, 16_384);
+    const payload = await readJson(request, 32_768);
     if (!payload.ok) {
       const erro = payload.status === 413 ? "Cadastro excede o tamanho permitido." : "Formato de envio inválido.";
       return reply({ erro }, payload.status);
@@ -129,6 +131,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
         return reply({ erro: "A viagem mudou desde que o formulário foi aberto. Recarregue antes de salvar." }, 409);
       }
       const original: RegistroAcompanhado & Pick<ViagemRow, "mc" | "mdf"> = JSON.parse(current.registro);
+      if (!admin && ["planejamento", "etapas", "documentos"].some(k => Object.hasOwn(input as object,k) && JSON.stringify((row as Record<string,unknown>)[k]) !== JSON.stringify((original as Record<string,unknown>)[k]))) return reply({ erro: "Somente a administração pode alterar planejamento, etapas e documentos." }, 403);
       const documentos = validarDocumentosDuplos(row, original);
       if (documentos) return reply({ erro: documentos.mensagem }, 400);
       if (!admin && (
@@ -168,6 +171,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       return changes ? reply({ id }) : reply({ erro: "A viagem foi atualizada por outra pessoa. Recarregue antes de tentar novamente." }, 409);
     }
 
+    if (!admin && (row.planejamento || row.etapas?.length || row.documentos?.length)) return reply({ erro: "Somente a administração pode cadastrar planejamento, etapas e documentos." }, 403);
     if (!admin && !permissoes.includes("atualizar_status") && (row.status_viagem !== "Aguardando" || row.prazo_dias != null)) {
       return reply({ erro: "O acesso somente para cadastro deve criar a viagem como Aguardando e sem prazo." }, 403);
     }

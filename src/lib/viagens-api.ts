@@ -41,6 +41,9 @@ export function viagemToForm(r: Viagem): ViagemForm {
   const e = emptyViagem();
   return {
     ...e,
+    ...(r.planejamento ? { planejamento: r.planejamento } : {}),
+    ...(r.etapas ? { etapas: r.etapas } : {}),
+    ...(r.documentos ? { documentos: r.documentos } : {}),
     data: r.data,
     tipo_mc: r.tipo_mc as ViagemForm["tipo_mc"],
     mc: r.mc,

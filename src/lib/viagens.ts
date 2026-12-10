@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { planejamentoSchema, etapaSchema, documentoSchema } from "./operacao.ts";
 import { FUSOS_VALORES } from "./fusos.ts";
 
 export const UFS = [
@@ -103,6 +104,9 @@ const optText = (max: number) =>
 
 export const viagemSchema = z
   .object({
+    planejamento: planejamentoSchema.optional(),
+    etapas: z.array(etapaSchema).max(12).optional(),
+    documentos: z.array(documentoSchema).max(10).optional(),
     data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data"),
     tipo_mc: z.enum(TIPOS_MC, { error: "Selecione o tipo MC" }),
     mc: z.string().trim().min(1, "Informe o MC").max(50, "Máximo de 50 caracteres"),
@@ -190,6 +194,9 @@ const n = (s?: string) => (s && s.trim() ? s.trim() : null);
 /** Converte o formulário validado para a linha do banco. */
 export function toRow(v: z.output<typeof viagemSchema>) {
   return {
+    ...(v.planejamento !== undefined ? { planejamento: v.planejamento } : {}),
+    ...(v.etapas !== undefined ? { etapas: v.etapas } : {}),
+    ...(v.documentos !== undefined ? { documentos: v.documentos } : {}),
     data: v.data,
     tipo_mc: v.tipo_mc,
     mc: v.mc.trim(),

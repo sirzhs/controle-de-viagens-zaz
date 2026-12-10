@@ -324,3 +324,14 @@ header > .max-w-6xl {
 }
 .torre-controle { box-shadow: var(--surface-shadow); }
 .torre-pendencia { border-left: 3px solid color-mix(in oklab, var(--primary) 55%, var(--border)); }
+
+.console-modules {
+  padding: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  width: fit-content;
+  max-width: 100%;
+  background: color-mix(in oklab, var(--card) 88%, transparent);
+}
+.console-modules > button { border-color: transparent; }
+.console-modules > button[aria-pressed="true"] { box-shadow: 0 2px 8px oklch(0.25 0.04 250 / 0.14); }

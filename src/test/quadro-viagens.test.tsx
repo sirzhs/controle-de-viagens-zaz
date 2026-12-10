@@ -115,3 +115,15 @@ it("filtra pendências e seleciona uma base pela torre de controle", async () =>
   expect(screen.getByRole("combobox", {name:"Base"})).toHaveValue(b.base);
   client.clear();
 });
+
+it("oferece documentos e relatórios filtrados sem liberar importação para a equipe",async()=>{
+ const client=abrirLista([criarViagem("600")],false);
+ await screen.findByRole("button",{name:"MC 600"});
+ expect(screen.queryByRole("button",{name:"Importar planilha"})).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"Documentos"}));
+ expect(screen.getByRole("region",{name:"Central de documentos"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"Relatórios"}));
+ expect(screen.getByRole("region",{name:"Relatórios operacionais"})).toBeVisible();
+ expect(screen.queryByRole("button",{name:"Exportar relatório CSV"})).toBeNull();
+ client.clear();
+});
