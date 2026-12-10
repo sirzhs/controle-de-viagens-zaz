@@ -130,7 +130,7 @@ function Lista() {
       {[{valor:"",nome:"Todos os transportes",Icon:Layers3},{valor:"Rodoviário",nome:"Rodoviário",Icon:Truck},{valor:"Aquaviário",nome:"Fluvial",Icon:Ship},{valor:"Aéreo",nome:"Aéreo",Icon:Plane}].map(({valor,nome,Icon}) => {
         const total = contextoModais.filter(v => !valor || v.modal === valor).length;
         return <button key={valor} type="button" aria-label={`Cargas: ${nome}`} aria-pressed={f.modal === valor} className="console-transport flex min-w-0 items-center gap-3 rounded-xl border bg-card p-4 text-left" onClick={() => setF(anterior => ({...anterior,modal:valor,fase:"todas",status:"",situacao:"",alerta:""}))}>
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-5" aria-hidden="true"/></span><span className="min-w-0 flex-1 text-sm font-medium">{nome}</span><strong className="text-xl tabular-nums">{q.data ? total : "—"}</strong>
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-5" aria-hidden="true"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{nome}</span><strong className="mt-1 block text-xl tabular-nums">{q.data ? total : "—"}</strong></span>
         </button>;
       })}
     </section>
@@ -214,7 +214,7 @@ function Lista() {
       : q.isError ? <div role="alert" className="space-y-3 rounded-xl border bg-card p-6"><p>{q.error.message}</p><Button variant="outline" onClick={() => void q.refetch()}>Tentar novamente</Button></div>
       : aba === "torre" ? null
       : aba !== "viagens" ? <RelatoriosDocumentos viagens={rows} agora={agora} aba={aba} admin={admin} onOpen={setSelectedId} />
-      : !rows.length ? <div className="rounded-xl border border-dashed bg-card p-8 text-center"><RouteIcon className="mx-auto mb-3 size-6 text-primary" aria-hidden="true" /><p className="font-medium">{q.data.length ? "Nenhuma viagem corresponde aos filtros" : "Nenhuma viagem cadastrada"}</p>{filtrosAtivos && <Button className="mt-4" variant="outline" onClick={() => setF({ ...filtrosIniciais })}>Limpar filtros</Button>}</div>
+      : !rows.length ? <div className="console-empty rounded-xl border bg-card p-8 text-center"><RouteIcon className="mx-auto mb-3 size-6 text-primary" aria-hidden="true" /><p className="font-medium">{q.data.length ? "Nenhuma viagem corresponde aos filtros" : "Nenhuma viagem cadastrada"}</p>{filtrosAtivos && <Button className="mt-4" variant="outline" onClick={() => setF({ ...filtrosIniciais })}>Limpar filtros</Button>}</div>
       : preferencias.modo === "lista" ? <TabelaViagens viagens={rows} agora={agora} colunas={preferencias.colunas} ocupado={!!atualizando} podeAtualizar={atualizarStatus} onOpen={setSelectedId} onStatus={changeStatus} />
       : <div className={cn("viagens-quadro grid items-start gap-4", !f.status && "md:grid-cols-2 xl:grid-cols-4")}>
         {STATUS_VIAGEM.filter((status) => !f.status || status === f.status).map((status) => {

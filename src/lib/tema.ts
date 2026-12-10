@@ -3,9 +3,9 @@ const chave = "zaz-tema";
 
 export function temaSalvo(): Tema {
   try {
-    return localStorage.getItem(chave) === "escuro" ? "escuro" : "claro";
+    return localStorage.getItem(chave) === "claro" ? "claro" : "escuro";
   } catch {
-    return "claro";
+    return "escuro";
   }
 }
 
