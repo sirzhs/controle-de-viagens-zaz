@@ -11,8 +11,8 @@
   --muted-foreground: oklch(0.46 0.025 235);
   --border: oklch(0.84 0.021 230);
   --input: oklch(0.79 0.025 230);
-  --ambient-blue: oklch(0.86 0.045 230 / 0.28);
-  --ambient-teal: oklch(0.87 0.045 175 / 0.22);
+  --backdrop-top: oklch(0.97 0.008 230 / 0.58);
+  --backdrop-bottom: oklch(0.95 0.012 230 / 0.9);
   --surface-shadow: 0 3px 16px oklch(0.3 0.03 235 / 0.045);
   --status-amber: oklch(0.44 0.1 75);
   --status-green: oklch(0.4 0.1 155);
@@ -48,8 +48,8 @@
   --map-land: oklch(0.34 0.03 230);
   --map-start: oklch(0.77 0.12 80);
   --map-route: oklch(0.72 0.09 190);
-  --ambient-blue: oklch(0.35 0.055 230 / 0.18);
-  --ambient-teal: oklch(0.38 0.055 180 / 0.14);
+  --backdrop-top: oklch(0.2 0.033 230 / 0.7);
+  --backdrop-bottom: oklch(0.2 0.033 230 / 0.94);
   --surface-shadow: 0 4px 18px oklch(0.12 0.02 230 / 0.14);
   --status-amber: oklch(0.86 0.11 85);
   --status-green: oklch(0.83 0.1 155);
@@ -62,9 +62,12 @@ body {
   min-height: 100vh;
   background-color: var(--background);
   background-image:
-    radial-gradient(ellipse 65rem 38rem at 0 0, var(--ambient-blue), transparent 75%),
-    radial-gradient(ellipse 50rem 38rem at 100% 0, var(--ambient-teal), transparent 75%);
+    linear-gradient(180deg, var(--backdrop-top), var(--backdrop-bottom)),
+    url("./assets/fundo-transportes-zaz.webp");
   background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
 }
 
 main :is(section, li, form).bg-card {
@@ -205,4 +208,17 @@ header > .max-w-6xl {
   header nav :is(a, button) {
     min-height: 44px;
   }
+}
+
+
+@media (max-width: 47.99rem) {
+  body {
+    background-size: 100% 100%, 100% auto;
+    background-position: center top;
+    background-attachment: scroll;
+  }
+}
+
+@media print {
+  body { background-image: none; }
 }

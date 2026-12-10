@@ -189,17 +189,20 @@ function Lista() {
           {q.data.length > 0 && <Button className="mt-4" type="button" variant="outline" onClick={() => setF(filtrosIniciais)}>Limpar filtros</Button>}
         </div>
       ) : (
-        <div className={cn("viagens-quadro grid items-start gap-4", !f.status && "sm:grid-cols-2 xl:grid-cols-5")}>
+        <div className={cn("viagens-quadro grid items-start gap-4", !f.status && "md:grid-cols-2 xl:grid-cols-4")}>
           {STATUS_VIAGEM.filter((status) => !f.status || status === f.status).map((status) => {
             const viagens = rows.filter((viagem) => viagem.status_viagem === status);
             const { Icon } = filtrosDeStatus[status];
             return (
-              <section key={status} aria-label={status} className="min-w-0 rounded-xl border bg-muted/50 p-3">
+              <section key={status} aria-label={status}
+                className={cn("min-w-0 rounded-xl border bg-muted/70 p-3 xl:p-4",
+                  status === "Finalizado" && !f.status && "md:col-span-2 xl:col-span-4")}>
                 <h3 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
                   <span className="flex min-w-0 items-center gap-2"><Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />{status}</span>
                   <span className="rounded-md bg-card px-2 py-1 text-xs tabular-nums">{viagens.length}</span>
                 </h3>
-                {viagens.length ? <ul className={cn("space-y-3", f.status && "sm:grid sm:grid-cols-2 sm:gap-3 sm:space-y-0 xl:grid-cols-4")}>
+                {viagens.length ? <ul className={cn("space-y-3",
+                  (f.status || status === "Finalizado") && "sm:grid sm:grid-cols-2 sm:gap-3 sm:space-y-0 xl:grid-cols-4")}>
                   {viagens.map((viagem) => (
                     <CartaoViagem key={viagem.id} viagem={viagem} agora={agora}
                       atualizarStatus={atualizarStatus} ocupado={atualizando !== null} onStatus={changeStatus} />
@@ -225,7 +228,7 @@ function CartaoViagem({ viagem, agora, atualizarStatus, ocupado = false, onStatu
   const rota = [r.via_uf, ...r.trecho].filter(Boolean).join(" → ");
   const placas = [formatPlaca(r.placa_cavalo), formatPlaca(r.placa_carreta)].filter((placa) => placa !== "—").join(" / ");
   return (
-    <li className="viagem-quadro-card min-w-0 space-y-3 rounded-xl border bg-card p-3 shadow-sm">
+    <li className="viagem-quadro-card min-w-0 space-y-4 rounded-xl border bg-card p-4 shadow-sm">
       <div className="space-y-3">
         <div className="min-w-0 space-y-1">
           <Link to="/viagens/$id" params={{ id: r.id }}
