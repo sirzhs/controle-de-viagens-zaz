@@ -4,6 +4,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronLeft, Loader2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { EtapasViagem } from "@/components/EtapasViagem";
 import { AcompanhamentoViagem } from "@/components/AcompanhamentoViagem";
 import { ViagemFormView } from "@/components/ViagemFormView";
 import { CompartilharViagem } from "@/components/CompartilharViagem";
@@ -145,6 +146,7 @@ function DetalheViagem() {
           </AlertDialog>
         )}
       </div>
+      <div className="mb-5"><EtapasViagem viagem={q.data} /></div>
       <AcompanhamentoViagem key={q.data.updated_at} viagem={q.data} onSaved={voltarInicio} />
 
     </div>

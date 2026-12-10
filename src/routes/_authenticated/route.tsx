@@ -47,15 +47,15 @@ function Layout() {
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-border bg-card text-foreground">
+    <div className={role ? "console-shell min-h-screen" : "min-h-screen"}>
+      <header className="console-header sticky top-0 z-30 border-b border-border bg-card text-foreground">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
           <Link to="/viagens" className="flex min-w-0 items-center gap-2 rounded-md font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
             <img src={logoZaz} alt="" width={40} height={40} className="size-10 shrink-0 rounded-lg bg-white object-contain p-0.5" />
             <span className="truncate">Controle de Viagens <span className="text-primary">ZAZ</span></span>
           </Link>
           {role && (
-            <nav aria-label="Menu do sistema" className="flex flex-wrap items-center gap-1 sm:ml-auto">
+            <nav aria-label="Menu do sistema" className="console-navigation flex flex-wrap items-center gap-1 sm:ml-auto">
               <Link to="/viagens" activeOptions={{ exact: true }} activeProps={{ className: "bg-primary/10" }}
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <RouteIcon className="size-4" aria-hidden="true" /> Viagens
@@ -73,6 +73,7 @@ function Layout() {
               <Button type="button" variant="ghost" size="icon" aria-label={nomeTema} title={nomeTema}
                 className="rounded-lg text-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring" onClick={alternarTema}>
                 {escuro ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+                <span className="hidden lg:inline">{escuro ? "Modo claro" : "Modo escuro"}</span>
               </Button>
               <Button type="button" variant="ghost" className="rounded-lg text-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring"
                 disabled={pending} onClick={() => changeSession(() => acesso("DELETE"))}><LogOut aria-hidden="true" /> Sair</Button>
@@ -80,7 +81,7 @@ function Layout() {
           )}
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-5 sm:py-7">
+      <main className="console-main mx-auto max-w-6xl px-4 py-5 sm:py-7">
         {(error || query.isError) && <p role="alert" className="mb-3 text-sm text-destructive">
           {error || query.error?.message}
         </p>}

@@ -222,3 +222,98 @@ header > .max-w-6xl {
 @media print {
   body { background-image: none; }
 }
+
+
+.console-shell {
+  --primary: oklch(0.48 0.14 251);
+  --primary-foreground: oklch(0.99 0 0);
+  --ring: oklch(0.55 0.14 251);
+}
+.dark .console-shell {
+  --primary: oklch(0.79 0.1 241);
+  --primary-foreground: oklch(0.2 0.033 230);
+  --ring: oklch(0.74 0.1 241);
+}
+.console-phases > button {
+  padding: 0.8rem 1rem;
+  border-bottom: 2px solid transparent;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.console-phases > button[aria-pressed="true"] {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.console-alert[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.console-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.console-table td {
+  padding: 1rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.console-table tbody tr:last-child td { border-bottom: 0; }
+.console-table tbody tr:hover { background: color-mix(in oklab, var(--primary) 4%, var(--card)); }
+@media (min-width: 64rem) {
+  .console-shell .console-header > div {
+    max-width: none;
+    min-height: 4rem;
+    padding-inline: 1.25rem;
+  }
+  .console-shell .console-navigation {
+    position: fixed;
+    top: 4rem;
+    left: 0;
+    bottom: 0;
+    z-index: 20;
+    width: 13rem;
+    margin: 0;
+    padding: 1.25rem 0.75rem;
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    overflow-y: auto;
+    background: oklch(0.22 0.035 252);
+    color: oklch(0.94 0.015 250);
+    border-right: 1px solid oklch(0.36 0.04 252);
+  }
+  .console-navigation > :is(a, button) {
+    width: 100%;
+    min-height: 2.75rem;
+    justify-content: flex-start;
+    padding-inline: 0.9rem;
+    color: inherit;
+    border-radius: 0.5rem;
+  }
+  .console-navigation > :is(a, button):hover { background: oklch(0.3 0.05 252); color: oklch(0.98 0 0); }
+  .console-navigation > a[data-status="active"] { background: oklch(0.38 0.09 252); color: oklch(0.99 0 0); }
+  .console-shell .console-main {
+    max-width: none;
+    margin-left: 14.25rem;
+    margin-right: 1.25rem;
+    padding-inline: 0;
+  }
+  .console-table-scroll {
+    max-height: max(22rem, calc(100dvh - 25rem));
+    overflow: auto;
+  }
+}
+@media print {
+  .console-navigation { display: none !important; }
+  .console-shell .console-main { margin: 0; }
+  .console-table-scroll { max-height: none; overflow: visible; }
+}
