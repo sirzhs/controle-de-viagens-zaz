@@ -1,3 +1,5 @@
+import { CentralNotificacoes } from "@/components/CentralNotificacoes";
+import { avisosViagem } from "@/lib/notificacoes";
 import { ImportarPlanilha } from "@/components/ImportarPlanilha";
 import { RelatoriosDocumentos } from "@/components/RelatoriosDocumentos";
 import { useEffect, useMemo, useState } from "react";
@@ -66,7 +68,7 @@ function Lista() {
   const [atualizando, setAtualizando] = useState<string | null>(null);
   const [exportando, setExportando] = useState<"pdf" | "xlsx" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [aba, setAba] = useState<"viagens" | "documentos" | "relatorios">("viagens");
+  const [aba, setAba] = useState<"viagens" | "documentos" | "relatorios" | "avisos">("viagens");
   const [avancados, setAvancados] = useState(false);
   const [preferencias, setPreferencias] = useState(lerPreferenciasPainel);
   const [f, setF] = useState({ ...filtrosIniciais });
@@ -76,6 +78,7 @@ function Lista() {
   const bases = useMemo(() => [...new Set([...BASES, ...(q.data ?? []).map((viagem) => viagem.base).filter((base): base is string => !!base)])], [q.data]);
   const contexto = useMemo(() => filtrarViagens(q.data ?? [], { ...f, alerta: "", fase: "todas", status: "", situacao: "" }, agora), [q.data, f, agora]);
   const rows = useMemo(() => filtrarViagens(q.data ?? [], f, agora), [q.data, f, agora]);
+  const avisosPendentes = useMemo(() => (q.data ?? []).flatMap(v => avisosViagem(v, agora)).filter(a => !a.tratado).length, [q.data, agora]);
   const counts = STATUS_VIAGEM.map((status) => [status, (q.data ?? []).filter((viagem) => viagem.status_viagem === status).length] as const);
   const filtrosAtivos = Object.entries(f).some(([chave, valor]) => chave === "fase" ? valor !== "todas" : !!valor);
 
@@ -116,7 +119,7 @@ function Lista() {
       <div className="flex flex-wrap gap-2">{admin && <ImportarPlanilha />}{cadastrar && <Button asChild className="h-10 rounded-lg"><Link to="/viagens/nova"><Plus aria-hidden="true" /> Nova viagem</Link></Button>}</div>
     </header>
 
-    <nav className="console-modules flex flex-wrap gap-2" aria-label="Módulos da operação">{(["viagens","documentos","relatorios"] as const).map(a => <button type="button" key={a} aria-pressed={aba===a} onClick={()=>setAba(a)} className="rounded-lg border bg-card px-4 py-2 text-sm font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground">{{viagens:"Operação",documentos:"Documentos",relatorios:"Relatórios"}[a]}</button>)}</nav>
+    <nav className="console-modules flex flex-wrap gap-2" aria-label="Módulos da operação">{(["viagens","avisos","documentos","relatorios"] as const).map(a => <button type="button" key={a} aria-pressed={aba===a} onClick={()=>setAba(a)} className="rounded-lg border bg-card px-4 py-2 text-sm font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground">{{viagens:"Operação",documentos:"Documentos",relatorios:"Relatórios",avisos:`Notificações (${avisosPendentes})`}[a]}</button>)}</nav>
 
     <div className="console-phases flex flex-wrap gap-1 border-b" role="group" aria-label="Etapas da operação">
       {fases.map((fase) => {
@@ -192,6 +195,7 @@ function Lista() {
 
     {q.isPending ? <p role="status" className="flex items-center justify-center gap-2 py-12 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" /> Carregando…</p>
       : q.isError ? <div role="alert" className="space-y-3 rounded-xl border bg-card p-6"><p>{q.error.message}</p><Button variant="outline" onClick={() => void q.refetch()}>Tentar novamente</Button></div>
+      : aba === "avisos" ? <CentralNotificacoes viagens={contexto} agora={agora} onOpen={setSelectedId} />
       : aba !== "viagens" ? <RelatoriosDocumentos viagens={rows} agora={agora} aba={aba} admin={admin} onOpen={setSelectedId} />
       : !rows.length ? <div className="rounded-xl border border-dashed bg-card p-8 text-center"><RouteIcon className="mx-auto mb-3 size-6 text-primary" aria-hidden="true" /><p className="font-medium">{q.data.length ? "Nenhuma viagem corresponde aos filtros" : "Nenhuma viagem cadastrada"}</p>{filtrosAtivos && <Button className="mt-4" variant="outline" onClick={() => setF({ ...filtrosIniciais })}>Limpar filtros</Button>}</div>
       : preferencias.modo === "lista" ? <TabelaViagens viagens={rows} agora={agora} colunas={preferencias.colunas} ocupado={!!atualizando} podeAtualizar={atualizarStatus} onOpen={setSelectedId} onStatus={changeStatus} />

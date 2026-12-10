@@ -1,3 +1,5 @@
+import { notificacoesApi } from "./notificacoes-store.ts";
+import { avisosDaConta, type MarcadorAviso, type AvisoTratado } from "./notificacoes.ts";
 import { registrarAuditoria, type AtorAuditoria, type EventoAuditoria } from "./auditoria.ts";
 import type { Ocorrencia } from "./ocorrencias.ts";
 import { ocorrenciasApi } from "./ocorrencias-store.ts";
@@ -11,7 +13,7 @@ import { gerenciarCompartilhamento } from "./compartilhamentos.ts";
 import { maskCpfForList, toRow, validarDocumentosDuplos, viagemSchema } from "./viagens.ts";
 
 export type ViagemRow = ReturnType<typeof toRow>;
-export type Viagem = ViagemRow & AndamentoViagem & { id: string; created_at: string; updated_at: string; ocorrencias?: Ocorrencia[]; ocorrencias_abertas?: number; prazo_ocorrencia?: string | null; auditoria?: EventoAuditoria[] };
+export type Viagem = ViagemRow & AndamentoViagem & { id: string; created_at: string; updated_at: string; ocorrencias?: Ocorrencia[]; ocorrencias_abertas?: number; prazo_ocorrencia?: string | null; auditoria?: EventoAuditoria[]; notificacoes?: MarcadorAviso[]; avisos_tratados?: AvisoTratado[] };
 type Bind = string;
 
 export type DbOperation = { sql: string; values: string[] };
@@ -38,6 +40,8 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
   const autor: AtorAuditoria = ator ?? { id: "sistema", nome: admin ? "Administração" : "Equipe (sem identificação)", papel: admin ? "admin" : "equipe" };
   const url = new URL(request.url);
   if (url.pathname === "/api/viagens/importacao") return importarViagens(request, db, owner, admin, autor);
+  const avisoRoute = /^\/api\/viagens\/([a-f0-9-]{36})\/avisos$/.exec(url.pathname);
+  if (avisoRoute) return notificacoesApi(request, db, owner, avisoRoute[1]!, admin, permissoes, autor);
   const ocorrenciaRoute = /^\/api\/viagens\/([a-f0-9-]{36})\/ocorrencias$/.exec(url.pathname);
   if (ocorrenciaRoute) return ocorrenciasApi(request, db, owner, ocorrenciaRoute[1]!, admin, permissoes, autor);
   const route = /^\/api\/viagens(?:\/([a-f0-9-]{36})(\/compartilhamento)?)?$/.exec(url.pathname);
@@ -64,6 +68,8 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
         const record = unpack(trip);
         if (!admin && record.motorista_cpf) record.motorista_cpf = maskCpfForList(record.motorista_cpf);
         if (!admin) delete record.auditoria;
+        record.avisos_tratados = avisosDaConta(record, autor.id);
+        delete record.notificacoes;
         return reply(record);
       }
       const rows = await db.all<Stored>(
@@ -73,6 +79,8 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
         const trip = unpack(row);
         // Keep only the digits that the list is intended to display.
         if (trip.motorista_cpf) trip.motorista_cpf = maskCpfForList(trip.motorista_cpf);
+        trip.avisos_tratados = avisosDaConta(trip, autor.id);
+        delete trip.notificacoes;
         delete trip.acompanhamento;
         delete trip.auditoria;
         const abertas = (trip.ocorrencias ?? []).filter(o => !o.resolvida_em);
