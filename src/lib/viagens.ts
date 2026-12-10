@@ -104,6 +104,8 @@ const optText = (max: number) =>
 
 export const viagemSchema = z
   .object({
+    motorista_cadastro_id: z.string().uuid().nullable().optional(),
+    veiculo_cadastro_id: z.string().uuid().nullable().optional(),
     planejamento: planejamentoSchema.optional(),
     etapas: z.array(etapaSchema).max(12).optional(),
     documentos: z.array(documentoSchema).max(10).optional(),
@@ -197,6 +199,8 @@ export function toRow(v: z.output<typeof viagemSchema>) {
     ...(v.planejamento !== undefined ? { planejamento: v.planejamento } : {}),
     ...(v.etapas !== undefined ? { etapas: v.etapas } : {}),
     ...(v.documentos !== undefined ? { documentos: v.documentos } : {}),
+    ...(v.motorista_cadastro_id !== undefined ? { motorista_cadastro_id: v.motorista_cadastro_id } : {}),
+    ...(v.veiculo_cadastro_id !== undefined ? { veiculo_cadastro_id: v.veiculo_cadastro_id } : {}),
     data: v.data,
     tipo_mc: v.tipo_mc,
     mc: v.mc.trim(),

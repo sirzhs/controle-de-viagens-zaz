@@ -2,6 +2,7 @@ export type PreviaBackup = {
   criado_em: string;
   viagens: number;
   usuarios: number;
+  cadastros_base?: number;
   viagens_existentes: number;
   usuarios_existentes: number;
 };

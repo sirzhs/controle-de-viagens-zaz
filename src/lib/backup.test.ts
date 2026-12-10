@@ -1,3 +1,4 @@
+import { cadastrosBaseApi } from "./cadastros-base-store";
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -222,4 +223,21 @@ it("reverte toda a exclusão quando uma operação falha", async () => {
   expect(await target.db.all("SELECT id FROM viagens")).toHaveLength(1);
   expect(await target.db.all("SELECT documento FROM viagem_usuarios")).toHaveLength(1);
   expect(await target.db.all("SELECT token_hash FROM viagem_compartilhamentos")).toEqual([{ token_hash: "link-token" }]);
+});
+
+
+it("inclui cadastros independentes no backup, remapeia referências e preserva o banco ao zerar viagens", async () => {
+  const source = setup();
+  const dados = {tipo:"motorista",nome:"Pessoa de teste",cpf:doc,vinculo:"Da casa"};
+  const criar = (db:ViagensDb) => cadastrosBaseApi(new Request("https://test.invalid/api/cadastros-base",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(dados)}),db,"viagens",true,[]);
+  const origem = await (await criar(source.db)).json();
+  const registro=toRow(viagemSchema.parse({...emptyViagem(),via_uf:"AM",mc:"555",motorista_cadastro_id:origem.id,motorista_nome:dados.nome,motorista_cpf:doc}));
+  await source.db.run("INSERT INTO viagens VALUES(?,?,?,?,?,?)",crypto.randomUUID(),"viagens",registro.data,JSON.stringify(registro),now,now);
+  const backup = await (await source.call()).json();expect(backup.cadastros_base).toHaveLength(1);
+  const target=setup();const destino=await (await criar(target.db)).json();
+  expect((await target.call("/restaurar",{backup,confirmar:true,substituir:false})).status).toBe(200);
+  const rows=await target.db.all<{registro:string}>("SELECT registro FROM viagens");expect(JSON.parse(rows[0]!.registro).motorista_cadastro_id).toBe(destino.id);
+  expect((await target.call("/zerar",{confirmar:"APAGAR VIAGENS"})).status).toBe(200);
+  expect(await target.db.all("SELECT id FROM viagens")).toEqual([]);
+  expect(await target.db.all("SELECT id FROM viagem_cadastros_base")).toHaveLength(1);
 });

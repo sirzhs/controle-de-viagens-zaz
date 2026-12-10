@@ -46,6 +46,8 @@ export function viagemToForm(r: Viagem): ViagemForm {
   const e = emptyViagem();
   return {
     ...e,
+    motorista_cadastro_id: r.motorista_cadastro_id ?? null,
+    veiculo_cadastro_id: r.veiculo_cadastro_id ?? null,
     ...(r.planejamento ? { planejamento: r.planejamento } : {}),
     ...(r.etapas ? { etapas: r.etapas } : {}),
     ...(r.documentos ? { documentos: r.documentos } : {}),

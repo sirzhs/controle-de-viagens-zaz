@@ -1,3 +1,5 @@
+import { cadastroBaseSchema, chaveCadastro } from "./cadastros-base.ts";
+import { prepararCadastrosBase, type CadastroBaseRow } from "./cadastros-base-store.ts";
 import { marcadorAvisoSchema } from "./notificacoes.ts";
 import { ocorrenciaSchema } from "./ocorrencias.ts";
 import { eventoAuditoriaSchema } from "./auditoria.ts";
@@ -43,12 +45,14 @@ const usuarioBackup = z.object({
   nome: z.string().trim().min(1).max(120),
   permissoes: z.unknown().refine(permissoesValidas),
 });
+const cadastroBaseBackup = z.object({ id:z.string().uuid(), tipo:z.enum(["motorista","veiculo"]), chave:z.string().max(100), registro:cadastroBaseSchema, created_at:timestamp, updated_at:timestamp }).refine(c=>c.tipo===c.registro.tipo && c.chave===chaveCadastro(c.registro));
 const envelope = z.object({
   formato: z.literal("controle-de-viagens-zaz"),
   versao: z.literal(1),
   criado_em: timestamp,
   viagens: z.array(viagemBackup).max(10_000),
   usuarios: z.array(usuarioBackup).max(10_000),
+  cadastros_base: z.array(cadastroBaseBackup).max(10000).optional(),
 });
 export type Backup = z.output<typeof envelope>;
 
@@ -82,6 +86,9 @@ function validarBackup(input: unknown, adminId: string): Backup {
     }
     trip.registro = { ...trip.registro, ...toRow(base.data), ...tracking.data, ...extras.data };
   }
+  ids.clear();
+  const chavesBase = new Set<string>();
+  for (const c of backup.cadastros_base ?? []) { const k=c.tipo+":"+c.chave; if(ids.has(c.id)||chavesBase.has(k))throw new Error("O arquivo contém cadastros base duplicados.");ids.add(c.id);chavesBase.add(k); }
   ids.clear();
   for (const user of backup.usuarios) {
     if (user.documento === adminId || ids.has(user.documento))
@@ -143,6 +150,8 @@ export async function backupApi(
       return reply({ zerado: true });
     }
     if (request.method === "GET" && pathname === "/api/backup") {
+      await prepararCadastrosBase(db);
+      const cadastrosBase = await db.all<CadastroBaseRow>("SELECT * FROM viagem_cadastros_base WHERE owner_id=?",owner);
       const rows = await db.all<{ tipo: string; conteudo: string }>(
         `SELECT 'viagem' AS tipo, json_object('id', id, 'data', data, 'registro', json(registro),
           'created_at', created_at, 'updated_at', updated_at) AS conteudo FROM viagens WHERE owner_id = ?
@@ -153,6 +162,7 @@ export async function backupApi(
         userOwner,
       );
       const backup = {
+        cadastros_base: cadastrosBase.map(({id,tipo,chave,registro,created_at,updated_at})=>({id,tipo,chave,registro:JSON.parse(registro),created_at,updated_at})),
         formato: "controle-de-viagens-zaz",
         versao: 1,
         criado_em: new Date().toISOString(),
@@ -168,7 +178,7 @@ export async function backupApi(
           (row) => new TextEncoder().encode(row.conteudo).byteLength + 1 > registroMaxBytes,
         ) ||
         backup.viagens.length > 10_000 ||
-        backup.usuarios.length > 10_000
+        backup.usuarios.length > 10_000 || backup.cadastros_base.length > 10000
       ) {
         return reply(
           {
@@ -222,6 +232,7 @@ export async function backupApi(
       criado_em: backup.criado_em,
       viagens: backup.viagens.length,
       usuarios: backup.usuarios.length,
+      cadastros_base: backup.cadastros_base?.length ?? 0,
       viagens_existentes: trips[0]?.total ?? 0,
       usuarios_existentes: users[0]?.total ?? 0,
     };
@@ -231,9 +242,15 @@ export async function backupApi(
     if (!db.batch)
       return reply({ erro: "A restauração transacional ainda não está disponível." }, 503);
 
+    await prepararCadastrosBase(db);
+    const destinoBase = await db.all<CadastroBaseRow>("SELECT * FROM viagem_cadastros_base WHERE owner_id=?",owner);
+    const redirecionar = new Map<string,string>();
+    for (const c of backup.cadastros_base ?? []) { const existente = destinoBase.find(d=>d.tipo===c.tipo&&d.chave===c.chave); if(existente) {redirecionar.set(c.id,existente.id);c.id=existente.id;} }
+    for (const t of backup.viagens) for (const campo of ["motorista_cadastro_id","veiculo_cadastro_id"]) { const id=t.registro[campo];if(typeof id==="string"&&redirecionar.has(id))t.registro[campo]=redirecionar.get(id); }
     const now = new Date().toISOString();
     const operations: DbOperation[] = [];
     const substituir = body.substituir;
+    for (const chunk of lotes(backup.cadastros_base ?? [])) operations.push({sql:`INSERT INTO viagem_cadastros_base(id,owner_id,tipo,chave,registro,created_at,updated_at) SELECT json_extract(value,'$.id'),?,json_extract(value,'$.tipo'),json_extract(value,'$.chave'),json_extract(value,'$.registro'),json_extract(value,'$.created_at'),? FROM json_each(?) WHERE 1 ON CONFLICT(id) ${substituir ? "DO UPDATE SET registro=excluded.registro, updated_at=excluded.updated_at WHERE viagem_cadastros_base.owner_id=excluded.owner_id" : "DO NOTHING"}`,values:[owner,now,JSON.stringify(chunk)]});
     for (const chunk of lotes(backup.viagens)) {
       operations.push({
         sql: `INSERT INTO viagens (id, owner_id, data, registro, created_at, updated_at)

@@ -77,6 +77,7 @@ function PainelBackup() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["viagens"], refetchType: "all" }),
         qc.invalidateQueries({ queryKey: ["usuarios"], refetchType: "all" }),
+        qc.invalidateQueries({ queryKey: ["cadastros-base"], refetchType: "all" }),
       ]);
       await navigate({ to: "/viagens", replace: true, resetScroll: true });
       toast.success("Backup restaurado.");
@@ -91,7 +92,7 @@ function PainelBackup() {
       <section className="space-y-3 rounded-lg border bg-card p-4">
         <h2 className="font-semibold">Baixar backup</h2>
         <p className="text-sm text-muted-foreground">
-          A cópia JSON inclui todas as viagens, o histórico e os cadastros da equipe. O arquivo
+          A cópia JSON inclui todas as viagens, o histórico, os motoristas, os veículos e os cadastros da equipe. O arquivo
           contém documentos completos. Guarde em um local com acesso restrito.
         </p>
         <Button disabled={!!ocupado} onClick={() => void executar("baixar", baixarBackup)}>
@@ -132,6 +133,7 @@ function PainelBackup() {
             <p>
               {previa.usuarios} usuários no arquivo, {previa.usuarios_existentes} já cadastrados.
             </p>
+            <p>{previa.cadastros_base ?? 0} motoristas e conjuntos de veículos no arquivo.</p>
             <label className="flex items-start gap-2">
               <input
                 type="checkbox"
@@ -172,7 +174,7 @@ function PainelBackup() {
       <section className="space-y-3 rounded-lg border border-destructive bg-card p-4">
         <h2 className="font-semibold text-destructive">Apagar todas as viagens</h2>
         <p className="text-sm text-muted-foreground">
-          Apaga definitivamente todas as viagens, seus históricos e os links compartilhados.
+          Apaga definitivamente todas as viagens, seus históricos e os links compartilhados. Motoristas e veículos do banco de cadastros são preservados.
         </p>
         <AlertDialog onOpenChange={() => setConfirmacaoExclusao("")}>
           <AlertDialogTrigger asChild>

@@ -16,6 +16,7 @@ export function localViagens(): Plugin {
     sqlite.exec(readFileSync(new URL("../drizzle/0002_acesso_direto.sql", import.meta.url), "utf8"));
     sqlite.exec(readFileSync(new URL("../drizzle/0003_compartilhamentos.sql", import.meta.url), "utf8"));
     sqlite.exec(readFileSync(new URL("../drizzle/0004_equipe.sql", import.meta.url), "utf8"));
+    sqlite.exec(readFileSync(new URL("../drizzle/0005_cadastros_base.sql", import.meta.url), "utf8"));
     const db: ViagensDb = {
       async batch(operations) {
         sqlite.exec("BEGIN IMMEDIATE");

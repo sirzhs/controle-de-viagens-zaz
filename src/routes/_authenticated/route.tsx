@@ -33,7 +33,7 @@ function Layout() {
     try {
       const result = await action();
       await qc.cancelQueries({ queryKey: ["acesso"] });
-      for (const key of ["viagens", "usuarios", "cadastros"]) {
+      for (const key of ["viagens", "usuarios", "cadastros", "cadastros-base"]) {
         await qc.cancelQueries({ queryKey: [key] });
         qc.removeQueries({ queryKey: [key] });
       }

@@ -81,6 +81,7 @@ function DetalheViagem() {
         </Button>
         <h1 className="mb-4 text-xl font-semibold">Editar rota · MC {edicao.mc}</h1>
         <ViagemFormView
+          edicao
           key={edicao.id}
           somenteCadastro
           ocultarCpf={!admin}

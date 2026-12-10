@@ -20,14 +20,16 @@ const rotulos = {
 export function ReutilizarCadastros({
   onApply,
   permitirMotorista = true,
+  tipos,
 }: {
   onApply: (dados: Partial<ViagemForm>) => void;
   permitirMotorista?: boolean;
+  tipos?: TipoCadastro[];
 }) {
   const admin = usePapel() === "admin",
     visualizar = usePermissao("visualizar");
   const [aberto, setAberto] = useState(false),
-    [tipo, setTipo] = useState<TipoCadastro>(permitirMotorista ? "motoristas" : "veiculos"),
+    [tipo, setTipo] = useState<TipoCadastro>(tipos?.[0] ?? (permitirMotorista ? "motoristas" : "veiculos")),
     [busca, setBusca] = useState(""),
     [id, setId] = useState(""),
     [erro, setErro] = useState(""),
@@ -117,7 +119,7 @@ export function ReutilizarCadastros({
                   setBusca("");
                 }}
               >
-                {TIPOS_CADASTRO.filter((t) => t !== "motoristas" || permitirMotorista).map((t) => (
+                {TIPOS_CADASTRO.filter((t) => (!tipos || tipos.includes(t)) && (t !== "motoristas" || permitirMotorista)).map((t) => (
                   <option key={t} value={t}>
                     {rotulos[t]}
                   </option>

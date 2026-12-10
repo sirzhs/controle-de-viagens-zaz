@@ -1,3 +1,4 @@
+import { cadastrosBaseApi, obterDadosCadastro } from "./cadastros-base-store.ts";
 import { montarCadastros, type OrigemCadastro } from "./cadastros.ts";
 import { notificacoesApi } from "./notificacoes-store.ts";
 import { avisosDaConta, type MarcadorAviso, type AvisoTratado } from "./notificacoes.ts";
@@ -40,6 +41,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
   if (!owner) return reply({ erro: "Acesso restrito." }, 401);
   const autor: AtorAuditoria = ator ?? { id: "sistema", nome: admin ? "Administração" : "Equipe (sem identificação)", papel: admin ? "admin" : "equipe" };
   const url = new URL(request.url);
+  if (url.pathname.startsWith("/api/cadastros-base")) return cadastrosBaseApi(request, db, owner, admin, permissoes);
   if (url.pathname === "/api/viagens/importacao") return importarViagens(request, db, owner, admin, autor);
   if (url.pathname === "/api/viagens/cadastros") {
     if (request.method !== "GET") return reply({ erro: "Método inválido." }, 405);
@@ -153,7 +155,20 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
     if (!checked.success) {
       return reply({ erro: checked.error.issues[0]?.message ?? "Revise os campos do cadastro." }, 400);
     }
-    const row = toRow(checked.data);
+    let dados = checked.data;
+    const registrosRefs = id ? await db.all<Stored>(`SELECT ${columns} FROM viagens WHERE owner_id = ? AND id = ?`, owner, id) : [];
+    const refsAnteriores = registrosRefs[0] ? JSON.parse(registrosRefs[0].registro) : {};
+    if (method === "POST" || admin) {
+      try {
+        if (dados.motorista_cadastro_id && (method === "POST" || dados.motorista_cadastro_id !== refsAnteriores.motorista_cadastro_id)) { const m = await obterDadosCadastro(db, owner, dados.motorista_cadastro_id, "motorista"); if (m.tipo === "motorista") dados = { ...dados, motorista_nome: m.nome, motorista_tipo: m.vinculo, motorista_cpf: m.cpf }; }
+        if (dados.veiculo_cadastro_id && (method === "POST" || dados.veiculo_cadastro_id !== refsAnteriores.veiculo_cadastro_id)) { const v = await obterDadosCadastro(db, owner, dados.veiculo_cadastro_id, "veiculo"); if (v.tipo === "veiculo") dados = { ...dados, placa_cavalo: v.cavalo, placa_carreta: v.carreta }; }
+      } catch (e) { return reply({ erro: (e as Error).message }, 400); }
+    }
+    if (method === "PUT" && !admin && dados.veiculo_cadastro_id && dados.veiculo_cadastro_id !== refsAnteriores.veiculo_cadastro_id) {
+      try { const veiculo = await obterDadosCadastro(db, owner, dados.veiculo_cadastro_id, "veiculo"); if (veiculo.tipo === "veiculo") dados = {...dados, placa_cavalo:veiculo.cavalo, placa_carreta:veiculo.carreta}; }
+      catch(e) { return reply({erro:(e as Error).message},400); }
+    }
+    const row = toRow(dados);
     if (id) {
       const [current] = await db.all<Stored>(`SELECT ${columns} FROM viagens WHERE owner_id = ? AND id = ?`, owner, id);
       if (!current) return reply({ erro: "Viagem não encontrada." }, 404);
@@ -166,6 +181,7 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       const documentos = validarDocumentosDuplos(row, original);
       if (documentos) return reply({ erro: documentos.mensagem }, 400);
       if (!admin && (
+        (row.motorista_cadastro_id && row.motorista_cadastro_id !== original["motorista_cadastro_id"]) ||
         checked.data.motorista_cpf ||
         row.status_viagem !== original.status_viagem ||
         (row.prazo_dias !== undefined && row.prazo_dias !== (original.prazo_dias ?? null))
