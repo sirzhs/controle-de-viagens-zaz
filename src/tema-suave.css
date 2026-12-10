@@ -317,3 +317,10 @@ header > .max-w-6xl {
   .console-shell .console-main { margin: 0; }
   .console-table-scroll { max-height: none; overflow: visible; }
 }
+
+.torre-cabecalho {
+  background: linear-gradient(115deg, oklch(0.29 0.065 250), oklch(0.38 0.085 220));
+  color: oklch(0.98 0.01 230);
+}
+.torre-controle { box-shadow: var(--surface-shadow); }
+.torre-pendencia { border-left: 3px solid color-mix(in oklab, var(--primary) 55%, var(--border)); }

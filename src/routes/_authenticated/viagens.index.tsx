@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ModalBadge } from "@/components/AndamentoViagem";
 import { DetalhesViagemPainel } from "@/components/DetalhesViagemPainel";
+import { TorreControle } from "@/components/TorreControle";
 import { VisoesFiltrosViagens } from "@/components/VisoesFiltrosViagens";
 import { AtualizacaoViagem, PrazoViagem, TabelaViagens } from "@/components/TabelaViagens";
 import { useAgora } from "@/hooks/use-agora";
@@ -160,6 +161,8 @@ function Lista() {
         <label className="space-y-1 text-xs text-muted-foreground">Origem<select aria-label="Origem" className={sel} value={f.origem} onChange={(event) => set("origem", event.target.value)}><option value="">Toda origem</option>{UFS.map((uf) => <option key={uf}>{uf}</option>)}</select></label>
       </div>}
     </section>
+
+    {q.isSuccess && <TorreControle viagens={contexto} agora={agora} onOpen={setSelectedId} onBase={(base) => setF(anterior => ({ ...anterior, base, fase: "todas", status: "", situacao: "", alerta: "" }))} />}
 
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{q.data ? `${rows.length} de ${q.data.length} viagens` : "Carregando viagens…"}</p>

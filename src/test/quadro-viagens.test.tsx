@@ -30,7 +30,7 @@ it("organiza as viagens nos cinco status e permite filtrar e limpar o quadro", a
   render(<QueryClientProvider client={client}>
     <AcessoContext.Provider value={{ papel: "admin", permissoes: [] }}><Lista /></AcessoContext.Provider>
   </QueryClientProvider>);
-  await screen.findByRole("button", { name: /MC 10000/ });
+  await screen.findByRole("button", { name: /^MC 10000$/ });
   fireEvent.click(screen.getByRole("button", { name: "Quadro" }));
   for (const [index, status] of STATUS_VIAGEM.entries()) {
     const coluna = screen.getByRole("region", { name: status });
@@ -99,5 +99,19 @@ it("salva e reaplica filtros de base sem persistir a busca livre", async () => {
   fireEvent.change(screen.getByRole("combobox", { name: "Visões salvas" }), { target: { value: "Manaus" } });
   expect(screen.getByRole("combobox", { name: "Base" })).toHaveValue("ZAZ LOGÍSTICA E - MANAUS");
   expect(screen.getByRole("textbox", { name: "Buscar" })).toHaveValue("");
+  client.clear();
+});
+
+
+it("filtra pendências e seleciona uma base pela torre de controle", async () => {
+  const a = criarViagem("501");
+  const b = { ...criarViagem("502"), base: "ZAZ TRANSPORTES E - BELEM", mdf: "900", status_ciot: "Emitido" as Viagem["status_ciot"] };
+  const client = abrirLista([a,b]);
+  const torre = await screen.findByRole("region", {name:"Torre de controle"});
+  expect(within(torre).getByRole("region", {name:"Central de pendências"})).toBeVisible();
+  fireEvent.change(within(torre).getByRole("combobox", {name:"Tipo de pendência"}), {target:{value:"MDF não informado"}});
+  expect(within(torre).queryByRole("button", {name:/MC 502/})).toBeNull();
+  fireEvent.click(within(torre).getByRole("button", {name:/BELEM/}));
+  expect(screen.getByRole("combobox", {name:"Base"})).toHaveValue(b.base);
   client.clear();
 });
