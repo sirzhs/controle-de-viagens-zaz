@@ -117,9 +117,30 @@ export async function backupApi(
   userOwner = owner,
 ) {
   if (!admin)
-    return reply({ erro: "Somente a administração pode exportar ou restaurar backups." }, 403);
+    return reply({ erro: "Somente a administração pode gerenciar backups e zerar os dados." }, 403);
   const { pathname } = new URL(request.url);
   try {
+    if (request.method === "POST" && pathname === "/api/backup/zerar") {
+      if (isForeignRequest(request)) return reply({ erro: "Origem da operação inválida." }, 403);
+      const payload = await readJson(request, 1024);
+      if (!payload.ok) return reply({ erro: "Confirmação inválida." }, payload.status);
+      const body = payload.data as { confirmar?: unknown } | null;
+      if (body?.confirmar !== "APAGAR TUDO")
+        return reply({ erro: "Digite APAGAR TUDO para confirmar a exclusão definitiva." }, 400);
+      if (!db.batch)
+        return reply({ erro: "A exclusão transacional ainda não está disponível." }, 503);
+      await db.batch([
+        {
+          sql: "DELETE FROM viagem_compartilhamentos WHERE viagem_id IN (SELECT id FROM viagens WHERE owner_id = ?)",
+          values: [owner],
+        },
+        { sql: "DELETE FROM viagens WHERE owner_id = ?", values: [owner] },
+        { sql: "DELETE FROM viagem_equipe_sessoes WHERE owner_id = ?", values: [userOwner] },
+        { sql: "DELETE FROM viagem_usuarios WHERE owner_id = ?", values: [userOwner] },
+        { sql: "DELETE FROM viagem_sessions WHERE owner_id = ?", values: [userOwner] },
+      ]);
+      return reply({ zerado: true });
+    }
     if (request.method === "GET" && pathname === "/api/backup") {
       const rows = await db.all<{ tipo: string; conteudo: string }>(
         `SELECT 'viagem' AS tipo, json_object('id', id, 'data', data, 'registro', json(registro),

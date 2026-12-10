@@ -43,3 +43,7 @@ export async function validarBackup(backup: unknown): Promise<PreviaBackup> {
 export async function restaurarBackup(backup: unknown, substituir: boolean) {
   await request("/restaurar", { backup, substituir, confirmar: true });
 }
+
+export async function zerarDados(confirmar: string) {
+  await request("/zerar", { confirmar });
+}

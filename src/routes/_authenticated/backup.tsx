@@ -5,11 +5,16 @@ import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { usePapel } from "@/lib/acesso-client";
 import {
   baixarBackup,
   restaurarBackup,
   validarBackup,
+  zerarDados,
   type PreviaBackup,
 } from "@/lib/backup-client";
 
@@ -25,7 +30,7 @@ function BackupRoute() {
 function PainelBackup() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [ocupado, setOcupado] = useState<"baixar" | "validar" | "restaurar" | null>(null);
+  const [ocupado, setOcupado] = useState<"baixar" | "validar" | "restaurar" | "zerar" | null>(null);
   const [arquivo, setArquivo] = useState<{
     nome: string;
     dados: unknown;
@@ -33,6 +38,7 @@ function PainelBackup() {
   } | null>(null);
   const [substituir, setSubstituir] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  const [confirmacaoExclusao, setConfirmacaoExclusao] = useState("");
   const [erro, setErro] = useState("");
 
   async function executar(acao: NonNullable<typeof ocupado>, tarefa: () => Promise<void>) {
@@ -162,6 +168,43 @@ function PainelBackup() {
             </Button>
           </div>
         )}
+      </section>
+      <section className="space-y-3 rounded-lg border border-destructive bg-card p-4">
+        <h2 className="font-semibold text-destructive">Zerar todos os dados</h2>
+        <p className="text-sm text-muted-foreground">
+          Apaga definitivamente todas as viagens, históricos, links compartilhados e usuários da equipe.
+          As sessões serão encerradas. O acesso administrativo será mantido.
+        </p>
+        <AlertDialog onOpenChange={() => setConfirmacaoExclusao("")}>
+          <AlertDialogTrigger asChild>
+            <Button variant="destructive" disabled={!!ocupado}>Apagar todos os dados</Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent
+            onEscapeKeyDown={(event) => { if (ocupado === "zerar") event.preventDefault(); }}>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Apagar tudo e zerar o sistema?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Esta ação é definitiva e afeta todos os registros, inclusive os ocultos pelos filtros.
+                Digite APAGAR TUDO e confirme para excluir as viagens e os usuários da equipe.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <label htmlFor="confirmacao-exclusao" className="text-sm font-medium">Confirmação da exclusão</label>
+            <Input id="confirmacao-exclusao" autoComplete="off" value={confirmacaoExclusao}
+              disabled={!!ocupado} onChange={(event) => setConfirmacaoExclusao(event.target.value)} />
+            {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={!!ocupado}>Cancelar</AlertDialogCancel>
+              <Button variant="destructive" disabled={!!ocupado || confirmacaoExclusao !== "APAGAR TUDO"}
+                onClick={() => void executar("zerar", async () => {
+                  await zerarDados(confirmacaoExclusao);
+                  qc.clear();
+                  window.location.assign("/");
+                })}>
+                {ocupado === "zerar" ? "Apagando…" : "Confirmar exclusão de tudo"}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </section>
       {erro && (
         <p role="alert" className="text-sm text-destructive">
