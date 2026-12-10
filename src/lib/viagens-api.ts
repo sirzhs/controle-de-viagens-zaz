@@ -1,3 +1,4 @@
+import type { CadastrosReutilizaveis } from "./cadastros";
 import type { Compartilhamento, ViagemCompartilhada } from "./compartilhamentos";
 import { emptyViagem, formatCpf, type UF, type ViagemForm } from "./viagens";
 import type { Viagem, ViagemRow } from "./viagens-store";
@@ -15,6 +16,10 @@ async function request<T>(path = "", method = "GET", body?: unknown): Promise<T>
   const result = await response.json().catch(() => null);
   if (!response.ok) throw new Error(result?.erro ?? "Não foi possível acessar o banco de viagens.");
   return result as T;
+}
+
+export function getCadastros() {
+  return request<CadastrosReutilizaveis>("/cadastros");
 }
 
 export function listViagens() {

@@ -1,3 +1,6 @@
+import { ReutilizarCadastros } from "@/components/ReutilizarCadastros";
+import { usePapel } from "@/lib/acesso-client";
+import { PlanejamentoEditor } from "@/components/PlanejamentoEditor";
 import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,6 +53,7 @@ function Field({ id, label, required, error, children, wide }: {
 const selectCls = "h-10 w-full rounded-md border border-input bg-card px-3 text-sm aria-[invalid=true]:border-destructive";
 
 export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readOnly = false, somenteCadastro = false, ocultarCpf = false, fusoBloqueado = false }: Props) {
+  const admin = usePapel() === "admin";
   const [v, setV] = useState<ViagemForm>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof ViagemForm, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -101,6 +105,7 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
   return (
     <form onSubmit={submit} noValidate className="space-y-4 pb-24">
       <fieldset disabled={readOnly} className="min-w-0 space-y-4">
+      {!readOnly && <ReutilizarCadastros permitirMotorista={!ocultarCpf} onApply={(dados) => { setV(atual => ({ ...atual, ...dados })); setErrors(atuais => { const proximos = { ...atuais }; for (const chave of Object.keys(dados) as (keyof ViagemForm)[]) delete proximos[chave]; return proximos; }); }} />}
       <Section title="Identificação">
         <Field id="data" label="Data da saída" required error={errors.data}>
           {txt("data", { type: "date" })}
@@ -211,6 +216,8 @@ export function ViagemFormView({ initial, submitLabel, onSubmit, onCancel, readO
         <Field id="porto" label="Porto" error={errors.porto}>{txt("porto")}</Field>
       </Section>
 
+      {admin && <PlanejamentoEditor value={v} onChange={setV} />}
+      {errors.planejamento || errors.etapas || errors.documentos ? <p role="alert" className="text-sm text-destructive">{errors.planejamento || errors.etapas || errors.documentos}</p> : null}
       </fieldset>
       {!readOnly && <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">

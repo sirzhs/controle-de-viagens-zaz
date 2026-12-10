@@ -1,3 +1,4 @@
+import { montarCadastros, type OrigemCadastro } from "./cadastros.ts";
 import { notificacoesApi } from "./notificacoes-store.ts";
 import { avisosDaConta, type MarcadorAviso, type AvisoTratado } from "./notificacoes.ts";
 import { registrarAuditoria, type AtorAuditoria, type EventoAuditoria } from "./auditoria.ts";
@@ -40,6 +41,15 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
   const autor: AtorAuditoria = ator ?? { id: "sistema", nome: admin ? "Administração" : "Equipe (sem identificação)", papel: admin ? "admin" : "equipe" };
   const url = new URL(request.url);
   if (url.pathname === "/api/viagens/importacao") return importarViagens(request, db, owner, admin, autor);
+  if (url.pathname === "/api/viagens/cadastros") {
+    if (request.method !== "GET") return reply({ erro: "Método inválido." }, 405);
+    if (!admin && !permissoes.includes("visualizar")) return reply({ erro: "Você não tem permissão para consultar cadastros." }, 403);
+    try {
+      const campos = ["mc", "base", "motorista_nome", "motorista_cpf", "motorista_tipo", "placa_cavalo", "placa_carreta", "balsa_empurrador", "capitao_nome", "porto"];
+      const rows = await db.all<OrigemCadastro>(`SELECT id, updated_at, ${campos.map(c => `json_extract(registro, '$.${c}') AS ${c}`).join(", ")} FROM viagens WHERE owner_id = ? ORDER BY updated_at DESC`, owner);
+      return reply(montarCadastros(rows));
+    } catch { return reply({ erro: "Não foi possível consultar os cadastros." }, 500); }
+  }
   const avisoRoute = /^\/api\/viagens\/([a-f0-9-]{36})\/avisos$/.exec(url.pathname);
   if (avisoRoute) return notificacoesApi(request, db, owner, avisoRoute[1]!, admin, permissoes, autor);
   const ocorrenciaRoute = /^\/api\/viagens\/([a-f0-9-]{36})\/ocorrencias$/.exec(url.pathname);
