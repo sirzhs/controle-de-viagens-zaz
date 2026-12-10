@@ -85,3 +85,9 @@ it("exibe autoria e valores anteriores e posteriores para administradores", () =
   expect(screen.getByText("Manaus")).toBeVisible();
   expect(screen.getByText("Belém")).toBeVisible();
 });
+
+it("mostra a abertura no fuso da viagem e mantém o prazo como data civil",()=>{
+ const qc=new QueryClient();render(<QueryClientProvider client={qc}><AcessoContext.Provider value={{papel:"equipe",permissoes:["visualizar"]}}><OcorrenciasViagem viagem={{...viagem,ocorrencias:[{id:crypto.randomUUID(),tipo:"Operacional",descricao:"Teste de data local",responsavel:"Equipe",prazo:"2026-12-12",criada_em:"2026-12-11T02:00:00Z",criada_por:"Operadora",resolucao:"",resolvida_em:null,resolvida_por:""}]}}/></AcessoContext.Provider></QueryClientProvider>);
+ expect(screen.getByText(/Aberta por Operadora/)).toHaveTextContent("10/12/2026");
+ expect(screen.getByText(/Responsável: Equipe/)).toHaveTextContent("12/12/2026");qc.clear();
+});

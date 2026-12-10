@@ -26,6 +26,8 @@ export function OcorrenciasViagem({ viagem: v }: { viagem: Viagem }) {
   const [filtro, setFiltro] = useState("abertas");
   const ocorrencias = v.ocorrencias ?? [];
   const hoje = hojeNoFuso(fusoViagem(v), agora);
+  const formato = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: fusoViagem(v) });
+  const instante = (valor: string) => Number.isNaN(Date.parse(valor)) ? "—" : formato.format(new Date(valor));
   function abrir(acao: Acao["acao"], o?: Ocorrencia) {
     setAcao({ acao, operacao_id: crypto.randomUUID(), ...(o ? { id: o.id } : {}) });
     setTexto("");
@@ -203,13 +205,13 @@ export function OcorrenciasViagem({ viagem: v }: { viagem: Viagem }) {
                 Responsável: {o.responsavel} · Prazo: {formatDateBR(o.prazo)}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Aberta por {o.criada_por} em {formatDateBR(o.criada_em)}
+                Aberta por {o.criada_por} em {instante(o.criada_em)}
               </p>
               {o.resolvida_em && (
                 <div className="mt-3 rounded bg-muted p-2">
                   <p className="whitespace-pre-wrap break-words text-sm">{o.resolucao}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Resolvida por {o.resolvida_por} em {formatDateBR(o.resolvida_em)}
+                    Resolvida por {o.resolvida_por} em {instante(o.resolvida_em)}
                   </p>
                 </div>
               )}
