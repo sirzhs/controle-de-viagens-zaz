@@ -184,6 +184,8 @@ describe("usuários e permissões", () => {
     };
     expect((await call("/api/viagens", "POST", form, team)).status).toBe(403);
     expect((await edit(admin, { permissoes: ["cadastrar"] })).status).toBe(200);
+    expect((await call("/api/viagens", "POST", { ...form, prazo_dias: 10 }, team)).status).toBe(403);
+    expect((await call("/api/viagens", "POST", { ...form, status_viagem: "Finalizado" }, team)).status).toBe(403);
     const created = await call("/api/viagens", "POST", form, team);
     expect(created.status).toBe(201);
     const { id } = await created.json();

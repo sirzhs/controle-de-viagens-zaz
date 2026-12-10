@@ -16,6 +16,7 @@ function NovaViagem() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const cadastrar = usePermissao("cadastrar");
+  const podeDefinirAndamento = usePermissao("atualizar_status");
   if (!cadastrar) return <p>Você não tem permissão para cadastrar viagens. <Link className="underline" to="/viagens">Voltar ao painel</Link></p>;
   return (
     <div>
@@ -25,6 +26,7 @@ function NovaViagem() {
       <h1 className="mb-4 text-xl font-semibold">Nova viagem</h1>
       <ViagemFormView
         initial={emptyViagem()}
+        somenteCadastro={!podeDefinirAndamento}
         submitLabel="Salvar viagem"
         onCancel={() => navigate({ to: "/viagens" })}
         onSubmit={async (v) => {

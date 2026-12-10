@@ -49,7 +49,6 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "embla-carousel-react": "^8.6.0",
-    "exceljs": "^4.4.0",
     "input-otp": "^1.4.2",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
@@ -66,6 +65,7 @@
     "tw-animate-css": "^1.3.4",
     "vaul": "^1.1.2",
     "vite-tsconfig-paths": "^6.0.2",
+    "write-excel-file": "^4.1.10",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -82,6 +82,7 @@
     "eslint-plugin-prettier": "^5.2.6",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
+    "fflate": "^0.8.4",
     "globals": "^15.15.0",
     "jsdom": "^20.0.3",
     "prettier": "^3.7.3",
@@ -92,5 +93,13 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "overrides": {
+    "archiver-node": {
+      "minimatch": "^11.0.8"
+    },
+    "readdir-glob": {
+      "minimatch": "^11.0.8"
+    }
   }
 }

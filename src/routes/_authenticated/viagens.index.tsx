@@ -23,10 +23,10 @@ const sel = "h-10 min-w-0 rounded-lg border border-input bg-card px-3 text-sm fo
 const filtrosIniciais = { q: "", de: "", ate: "", modal: "", status: "", origem: "", base: "", situacao: "" };
 
 const situacoes = [
-  { valor: "no_prazo", nome: "Iniciadas no prazo", icone: Truck, cor: "bg-emerald-100 text-emerald-800" },
-  { valor: "atrasada", nome: "Atrasadas", icone: Clock3, cor: "bg-rose-100 text-rose-800" },
-  { valor: "finalizada", nome: "Finalizadas", icone: CheckCircle2, cor: "bg-blue-100 text-blue-800" },
-  { valor: "aguardando", nome: "Aguardando início", icone: Hourglass, cor: "bg-amber-100 text-amber-900" },
+  { valor: "no_prazo", nome: "Iniciadas no prazo" },
+  { valor: "atrasada", nome: "Atrasadas" },
+  { valor: "finalizada", nome: "Finalizadas" },
+  { valor: "aguardando", nome: "Aguardando início" },
 ];
 
 const filtrosDeStatus = {
@@ -44,6 +44,7 @@ function Lista() {
   const cadastrar = usePermissao("cadastrar");
   const atualizarStatus = usePermissao("atualizar_status");
   const qc = useQueryClient();
+  const [atualizando, setAtualizando] = useState<string | null>(null);
   const [exportando, setExportando] = useState<"pdf" | "xlsx" | null>(null);
   const q = useQuery({ queryKey: ["viagens"], queryFn: listViagens, enabled: visualizar, refetchInterval: 60_000 });
   const [f, setF] = useState(filtrosIniciais);
@@ -73,13 +74,16 @@ function Lista() {
   }, [q.data, f, agora]);
 
   const changeStatus = async (r: Viagem, status: Viagem["status_viagem"]) => {
+    if (atualizando) return;
+    setAtualizando(r.id);
     try {
       await updateViagem(r.id, { status_viagem: status });
       await qc.invalidateQueries({ queryKey: ["viagens"] });
-      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
       toast.success(`MC ${r.mc}: ${status}`);
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      setAtualizando(null);
     }
   };
 
@@ -107,32 +111,15 @@ function Lista() {
 
   return (
     <div className="space-y-6">
-      <section className="viagens-banner relative isolate overflow-hidden rounded-2xl px-5 py-7 text-white shadow-sm sm:px-8 sm:py-9">
-        <div className="relative max-w-lg">
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Controle de viagens</h1>
-          <p className="mt-2 max-w-xs text-sm leading-relaxed text-teal-50 sm:max-w-md sm:text-base">
-            Acompanhe rotas rodoviárias, aquaviárias e aéreas.
-          </p>
-          {cadastrar && <Button asChild className="mt-5 h-11 rounded-lg bg-amber-300 px-4 font-semibold text-slate-950 hover:bg-amber-200 focus-visible:ring-white">
-            <Link to="/viagens/nova"><Plus aria-hidden="true" /> Nova viagem</Link>
-          </Button>}
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Quadro de viagens</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Rotas, etapas e prazos da operação.</p>
         </div>
-      </section>
-
-      <section aria-label="Situação das viagens" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {situacoes.map(({ valor, nome, icone: Icon, cor }) => {
-          const count = (q.data ?? []).filter((viagem) => (!f.modal || viagem.modal === f.modal) && andamento(viagem, agora).situacao === valor).length;
-          return <button key={valor} type="button" onClick={() => set("situacao", f.situacao === valor ? "" : valor)}
-            className="flex min-w-0 cursor-pointer flex-col items-start gap-3 rounded-xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:bg-primary/5 sm:flex-row sm:items-center sm:p-4"
-            aria-pressed={f.situacao === valor}>
-            <span className={`rounded-lg p-2 ${cor}`}><Icon className="size-5" aria-hidden="true" /></span>
-            <span>
-              <span className="block text-xs font-medium text-muted-foreground sm:text-sm">{nome}</span>
-              <span className="block text-2xl font-semibold tabular-nums leading-tight">{q.data ? count : "—"}</span>
-            </span>
-          </button>;
-        })}
-      </section>
+        {cadastrar && <Button asChild className="h-11 rounded-lg px-4">
+          <Link to="/viagens/nova"><Plus aria-hidden="true" /> Nova viagem</Link>
+        </Button>}
+      </header>
 
       <section aria-label="Filtros e exportação" className="space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -151,27 +138,17 @@ function Lista() {
             })}
           </div>}
         </div>
-        <div aria-label="Status da viagem" role="group" className="flex flex-wrap gap-2">
-          {counts.map(([status, total]) => {
-            const { Icon, cor } = filtrosDeStatus[status];
-            return (
-              <button key={status} type="button" onClick={() => set("status", f.status === status ? "" : status)}
-                className={cn("inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-pressed:ring-2 aria-pressed:ring-slate-800 aria-pressed:ring-offset-2", cor)}
-                aria-pressed={f.status === status}>
-                <Icon className="size-4" aria-hidden="true" />
-                <span>{status}</span>
-                <span className="rounded-md bg-black/15 px-1.5 py-0.5 text-xs tabular-nums">{q.data ? total : "—"}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-7">
-          <div className="relative sm:col-span-3 lg:col-span-2">
+        <div className="viagens-filtros grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="relative sm:col-span-2">
             <Search className="absolute left-2.5 top-3 size-4 text-muted-foreground" aria-hidden />
             <Input aria-label="Buscar" placeholder="MC, MDF, motorista ou placa" className="h-10 rounded-lg pl-8" value={f.q} onChange={(e) => set("q", e.target.value)} />
           </div>
           <Input aria-label="Data inicial" type="date" className="h-10 min-w-0 rounded-lg" value={f.de} onChange={(e) => set("de", e.target.value)} />
           <Input aria-label="Data final" type="date" className="h-10 min-w-0 rounded-lg" value={f.ate} onChange={(e) => set("ate", e.target.value)} />
+          <select aria-label="Status da viagem" className={sel} value={f.status} onChange={(e) => set("status", e.target.value)}>
+            <option value="">Todos os status</option>
+            {counts.map(([status, total]) => <option key={status} value={status}>{status} ({total})</option>)}
+          </select>
           <select aria-label="Modal" className={sel} value={f.modal} onChange={(e) => set("modal", e.target.value)}>
             <option value="">Todos os modais</option>{MODAIS.map((m) => <option key={m}>{m}</option>)}
           </select>
@@ -212,28 +189,44 @@ function Lista() {
           {q.data.length > 0 && <Button className="mt-4" type="button" variant="outline" onClick={() => setF(filtrosIniciais)}>Limpar filtros</Button>}
         </div>
       ) : (
-        <ul className="space-y-3">
-          {rows.map((viagem) => (
-            <CartaoViagem key={viagem.id} viagem={viagem} agora={agora} atualizarStatus={atualizarStatus} onStatus={changeStatus} />
-          ))}
-        </ul>
+        <div className={cn("viagens-quadro grid items-start gap-4", !f.status && "sm:grid-cols-2 xl:grid-cols-5")}>
+          {STATUS_VIAGEM.filter((status) => !f.status || status === f.status).map((status) => {
+            const viagens = rows.filter((viagem) => viagem.status_viagem === status);
+            const { Icon } = filtrosDeStatus[status];
+            return (
+              <section key={status} aria-label={status} className="min-w-0 rounded-xl border bg-muted/50 p-3">
+                <h3 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
+                  <span className="flex min-w-0 items-center gap-2"><Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />{status}</span>
+                  <span className="rounded-md bg-card px-2 py-1 text-xs tabular-nums">{viagens.length}</span>
+                </h3>
+                {viagens.length ? <ul className={cn("space-y-3", f.status && "sm:grid sm:grid-cols-2 sm:gap-3 sm:space-y-0 xl:grid-cols-4")}>
+                  {viagens.map((viagem) => (
+                    <CartaoViagem key={viagem.id} viagem={viagem} agora={agora}
+                      atualizarStatus={atualizarStatus} ocupado={atualizando !== null} onStatus={changeStatus} />
+                  ))}
+                </ul> : <p className="py-5 text-center text-xs text-muted-foreground">Nenhuma viagem nesta etapa</p>}
+              </section>
+            );
+          })}
+        </div>
       )}
     </div>
   );
 }
 
-function CartaoViagem({ viagem, agora, atualizarStatus, onStatus }: {
+function CartaoViagem({ viagem, agora, atualizarStatus, ocupado = false, onStatus }: {
   viagem: Viagem;
   agora: Date;
   atualizarStatus: boolean;
+  ocupado?: boolean;
   onStatus: (viagem: Viagem, status: Viagem["status_viagem"]) => Promise<void>;
 }) {
   const r = viagem;
   const rota = [r.via_uf, ...r.trecho].filter(Boolean).join(" → ");
   const placas = [formatPlaca(r.placa_cavalo), formatPlaca(r.placa_carreta)].filter((placa) => placa !== "—").join(" / ");
   return (
-    <li className="space-y-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <li className="viagem-quadro-card min-w-0 space-y-3 rounded-xl border bg-card p-3 shadow-sm">
+      <div className="space-y-3">
         <div className="min-w-0 space-y-1">
           <Link to="/viagens/$id" params={{ id: r.id }}
             className="inline-flex max-w-full items-center gap-1.5 rounded text-lg font-semibold tracking-tight text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -244,19 +237,19 @@ function CartaoViagem({ viagem, agora, atualizarStatus, onStatus }: {
             <span className="text-sm text-muted-foreground">{rotuloTipoMc(r.tipo_mc)} · {formatDateBR(r.data)}</span>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col items-start gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             CIOT <StatusBadge value={r.status_ciot} />
           </div>
           {atualizarStatus && r.status_viagem !== "Finalizado" ? (
-            <select aria-label={`Status da viagem MC ${r.mc}`} className={sel} value={r.status_viagem}
+            <select aria-label={`Status da viagem MC ${r.mc}`} className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-xs" value={r.status_viagem} disabled={ocupado}
               onChange={(e) => onStatus(r, e.target.value as Viagem["status_viagem"])}>
               {STATUS_VIAGEM.map((status) => <option key={status}>{status}</option>)}
             </select>
           ) : <StatusBadge value={r.status_viagem} />}
         </div>
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-3 text-sm sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-3 border-t pt-3 text-sm">
         <div className="col-span-2 min-w-0">
           <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><RouteIcon className="size-3.5" aria-hidden="true" /> Rota</dt>
           <dd className="mt-0.5 break-words font-semibold">{rota || "—"}</dd>

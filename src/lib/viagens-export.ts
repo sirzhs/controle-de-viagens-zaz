@@ -1,3 +1,4 @@
+import type { Row } from "write-excel-file/browser";
 import { andamento } from "./acompanhamento.ts";
 import { fusoViagem, nomeFuso } from "./fusos.ts";
 import type { Viagem } from "./viagens-api";
@@ -19,10 +20,8 @@ function baixar(blob: Blob, extensao: "pdf" | "xlsx") {
 }
 
 export async function criarExcel(viagens: Viagem[]) {
-  const { default: ExcelJS } = await import("exceljs");
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet("Viagens", { views: [{ state: "frozen", ySplit: 1 }] });
-  sheet.columns = [
+  const { default: writeExcelFile } = await import("write-excel-file/browser");
+  const columns = [
     { header: "Data", key: "data", width: 14, style: { numFmt: "dd/mm/yyyy" } },
     { header: "Tipo MC", key: "tipo_mc", width: 23 },
     { header: "MC", key: "mc", width: 16 },
@@ -50,12 +49,19 @@ export async function criarExcel(viagens: Viagem[]) {
     { header: "Nome do capitão", key: "capitao_nome", width: 25 },
     { header: "Porto", key: "porto", width: 22 },
     { header: "Base", key: "base", width: 22 },
-  ];
+  ] as const;
+  const rows: Row[] = [columns.map((column) => ({
+    value: column.header,
+    fontWeight: "bold" as const,
+    color: "#FFFFFF",
+    backgroundColor: "#17334D",
+    height: 24,
+  }))];
   const agora = new Date();
   for (const viagem of viagens) {
     const prazo = andamento(viagem, agora);
     const date = new Date(`${viagem.data}T00:00:00Z`);
-    sheet.addRow({
+    const registro = {
       ...viagem,
       tipo_mc: rotuloTipoMc(viagem.tipo_mc),
       inicio_em: formatDateBR(viagem.inicio_em),
@@ -67,16 +73,26 @@ export async function criarExcel(viagens: Viagem[]) {
       data: Number.isNaN(date.getTime()) ? viagem.data : date,
       motorista_cpf: cpfMascarado(viagem.motorista_cpf),
       trecho: viagem.trecho.join(" > "),
-    });
+    };
+    rows.push(columns.map((column) => registro[column.key]));
   }
-  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: sheet.rowCount, column: sheet.columnCount } };
-  sheet.getRow(1).height = 24;
-  sheet.getRow(1).eachCell((cell) => {
-    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF17334D" } };
-    cell.alignment = { vertical: "middle" };
-  });
-  return workbook.xlsx.writeBuffer();
+  return writeExcelFile(rows, {
+    sheet: "Viagens",
+    columns: columns.map(({ width }) => ({ width })),
+    stickyRowsCount: 1,
+    dateFormat: "dd/mm/yyyy",
+  }, {
+    worker: false,
+    features: [{
+      files: {
+        transform: {
+          "xl/worksheets/sheet{id}.xml": {
+            transform: (content) => content.replace("</sheetData>", `</sheetData><autoFilter ref="A1:AA${rows.length}"/>`),
+          },
+        },
+      },
+    }],
+  }).toArrayBuffer();
 }
 
 const linha = (label: string, value: string | null) => value ? `${label} ${value}` : "";

@@ -31,6 +31,7 @@ const securityHeaders = {
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",
+    "object-src 'none'",
   ].join("; "),
   "Cross-Origin-Resource-Policy": "same-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
@@ -102,7 +103,12 @@ async function handle(request: Request, env: Environment): Promise<Response> {
 
 export default {
   async fetch(request: Request, env: Environment): Promise<Response> {
-    const response = await handle(request, env);
+    let response: Response;
+    try {
+      response = await handle(request, env);
+    } catch {
+      response = Response.json({ erro: "Não foi possível concluir a operação. Tente novamente." }, { status: 500 });
+    }
     for (const [name, value] of Object.entries(securityHeaders)) response.headers.set(name, value);
     if (!response.headers.has("Cache-Control")) response.headers.set("Cache-Control", "no-store");
     return response;

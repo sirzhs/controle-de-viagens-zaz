@@ -168,6 +168,9 @@ export async function viagensApi(request: Request, db: ViagensDb, owner: string 
       return changes ? reply({ id }) : reply({ erro: "A viagem foi atualizada por outra pessoa. Recarregue antes de tentar novamente." }, 409);
     }
 
+    if (!admin && !permissoes.includes("atualizar_status") && (row.status_viagem !== "Aguardando" || row.prazo_dias != null)) {
+      return reply({ erro: "O acesso somente para cadastro deve criar a viagem como Aguardando e sem prazo." }, 403);
+    }
     const documentos = validarDocumentosDuplos(row);
     if (documentos) return reply({ erro: documentos.mensagem }, 400);
     let createdRecord: RegistroAcompanhado = { ...row, fuso_horario: row.fuso_horario || fusoViagem(row) };
