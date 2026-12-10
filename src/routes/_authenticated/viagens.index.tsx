@@ -1,6 +1,6 @@
 import { FerramentasOperacao } from "@/components/FerramentasOperacao";
-import { CentralNotificacoes } from "@/components/CentralNotificacoes";
-import { avisosViagem } from "@/lib/notificacoes";
+import { MenuOperacao } from "@/components/MenuOperacao";
+import { useNavegacaoOperacao, type ModuloOperacao } from "@/lib/navegacao-operacao";
 import { ImportarPlanilha } from "@/components/ImportarPlanilha";
 import { RelatoriosDocumentos } from "@/components/RelatoriosDocumentos";
 import { useEffect, useMemo, useState } from "react";
@@ -69,7 +69,10 @@ function Lista() {
   const [atualizando, setAtualizando] = useState<string | null>(null);
   const [exportando, setExportando] = useState<"pdf" | "xlsx" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [aba, setAba] = useState<"viagens" | "documentos" | "relatorios" | "avisos" | "ferramentas">("viagens");
+  const navegacao = useNavegacaoOperacao();
+  const [moduloLocal, setModuloLocal] = useState<ModuloOperacao>("viagens");
+  const aba = navegacao?.modulo ?? moduloLocal;
+  const setAba = navegacao?.selecionar ?? setModuloLocal;
   const [avancados, setAvancados] = useState(false);
   const [preferencias, setPreferencias] = useState(lerPreferenciasPainel);
   const [f, setF] = useState({ ...filtrosIniciais });
@@ -80,7 +83,6 @@ function Lista() {
   const contexto = useMemo(() => filtrarViagens(q.data ?? [], { ...f, alerta: "", fase: "todas", status: "", situacao: "" }, agora), [q.data, f, agora]);
   const rows = useMemo(() => filtrarViagens(q.data ?? [], f, agora), [q.data, f, agora]);
   const contextoModais = useMemo(() => filtrarViagens(q.data ?? [], { ...f, modal: "", fase: "todas", status: "", situacao: "", alerta: "" }, agora), [q.data, f, agora]);
-  const avisosPendentes = useMemo(() => (q.data ?? []).flatMap(v => avisosViagem(v, agora)).filter(a => !a.tratado).length, [q.data, agora]);
   const counts = STATUS_VIAGEM.map((status) => [status, (q.data ?? []).filter((viagem) => viagem.status_viagem === status).length] as const);
   const filtrosAtivos = Object.entries(f).some(([chave, valor]) => chave === "fase" ? valor !== "todas" : !!valor);
 
@@ -117,11 +119,11 @@ function Lista() {
 
   return <div className="space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-4">
-      <div><p className="mb-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">Operação ZAZ</p><h1 className="text-2xl font-semibold tracking-tight">Central de viagens</h1></div>
+      <div><p className="mb-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">Operação ZAZ</p><h1 className="text-2xl font-semibold tracking-tight">{{ viagens: "Central de viagens", torre: "Torre de controle", documentos: "Documentos", relatorios: "Relatórios", ferramentas: "Ferramentas" }[aba]}</h1></div>
       <div className="flex flex-wrap gap-2">{admin && <ImportarPlanilha />}{cadastrar && <Button asChild className="h-10 rounded-lg"><Link to="/viagens/nova"><Plus aria-hidden="true" /> Nova viagem</Link></Button>}</div>
     </header>
 
-    <nav className="console-modules flex flex-wrap gap-2" aria-label="Módulos da operação">{(["viagens","avisos","documentos","relatorios","ferramentas"] as const).map(a => <button type="button" key={a} aria-pressed={aba===a} onClick={()=>setAba(a)} className="rounded-lg border bg-card px-4 py-2 text-sm font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground">{{viagens:"Operação",documentos:"Documentos",relatorios:"Relatórios",ferramentas:"Ferramentas",avisos:`Notificações (${avisosPendentes})`}[a]}</button>)}</nav>
+    {!navegacao && <MenuOperacao modulo={aba} selecionar={setAba} />}
 
     {aba !== "ferramentas" && <>
     <section aria-label="Modal da operação" className="console-transport-grid grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -185,7 +187,7 @@ function Lista() {
 
     </>}
 
-    {q.isSuccess && aba === "viagens" && <TorreControle viagens={contexto} agora={agora} onOpen={setSelectedId} onBase={(base) => setF(anterior => ({ ...anterior, base, fase: "todas", status: "", situacao: "", alerta: "" }))} />}
+    {q.isSuccess && aba === "torre" && <TorreControle viagens={contexto} agora={agora} onOpen={setSelectedId} onBase={(base) => setF(anterior => ({ ...anterior, base, fase: "todas", status: "", situacao: "", alerta: "" }))} />}
 
     {aba === "viagens" && <div className="flex flex-wrap items-center justify-between gap-3">
       <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{q.data ? `${rows.length} de ${q.data.length} viagens` : "Carregando viagens…"}</p>
@@ -210,7 +212,7 @@ function Lista() {
 
     {aba === "ferramentas" ? <FerramentasOperacao /> : q.isPending ? <p role="status" className="flex items-center justify-center gap-2 py-12 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" /> Carregando…</p>
       : q.isError ? <div role="alert" className="space-y-3 rounded-xl border bg-card p-6"><p>{q.error.message}</p><Button variant="outline" onClick={() => void q.refetch()}>Tentar novamente</Button></div>
-      : aba === "avisos" ? <CentralNotificacoes viagens={contexto} agora={agora} onOpen={setSelectedId} />
+      : aba === "torre" ? null
       : aba !== "viagens" ? <RelatoriosDocumentos viagens={rows} agora={agora} aba={aba} admin={admin} onOpen={setSelectedId} />
       : !rows.length ? <div className="rounded-xl border border-dashed bg-card p-8 text-center"><RouteIcon className="mx-auto mb-3 size-6 text-primary" aria-hidden="true" /><p className="font-medium">{q.data.length ? "Nenhuma viagem corresponde aos filtros" : "Nenhuma viagem cadastrada"}</p>{filtrosAtivos && <Button className="mt-4" variant="outline" onClick={() => setF({ ...filtrosIniciais })}>Limpar filtros</Button>}</div>
       : preferencias.modo === "lista" ? <TabelaViagens viagens={rows} agora={agora} colunas={preferencias.colunas} ocupado={!!atualizando} podeAtualizar={atualizarStatus} onOpen={setSelectedId} onStatus={changeStatus} />

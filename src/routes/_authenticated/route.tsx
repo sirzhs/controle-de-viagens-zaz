@@ -1,7 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DatabaseBackup, Route as RouteIcon, LogOut, Moon, Sun, UsersRound } from "lucide-react";
+import { Bell, Settings, DatabaseBackup, LogOut, Moon, Sun, UsersRound } from "lucide-react";
+import { NavegacaoOperacaoProvider, useNavegacaoOperacao } from "@/lib/navegacao-operacao";
+import { MenuOperacao } from "@/components/MenuOperacao";
+import { CentralNotificacoes } from "@/components/CentralNotificacoes";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { listViagens } from "@/lib/viagens-api";
+import { avisosViagem } from "@/lib/notificacoes";
+import { useAgora } from "@/hooks/use-agora";
 import logoZaz from "@/assets/logo-zaz.webp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,9 +18,21 @@ import { aplicarTema, salvarTema } from "@/lib/tema";
 export const Route = createFileRoute("/_authenticated")({ component: Layout });
 
 function Layout() {
+  return <NavegacaoOperacaoProvider><ConsoleLayout /></NavegacaoOperacaoProvider>;
+}
+function ConsoleLayout() {
+  const navegacao = useNavegacaoOperacao()!;
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: s => s.location.pathname });
+  const agora = useAgora();
+  const [avisosAbertos, setAvisosAbertos] = useState(false);
+  const [configAberta, setConfigAberta] = useState(false);
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ["acesso"], queryFn: () => acesso(), retry: false, refetchInterval: 30_000 });
   const role = query.data?.papel;
+  const visualizar = !!role && (role === "admin" || !!query.data?.permissoes?.includes("visualizar"));
+  const viagens = useQuery({ queryKey: ["viagens"], queryFn: listViagens, enabled: visualizar, refetchInterval: 60_000 });
+  const pendentes = visualizar ? (viagens.data ?? []).flatMap(v => avisosViagem(v, agora)).filter(a => !a.tratado).length : 0;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [configured, setConfigured] = useState(false);
@@ -37,6 +56,9 @@ function Layout() {
         await qc.cancelQueries({ queryKey: [key] });
         qc.removeQueries({ queryKey: [key] });
       }
+      setAvisosAbertos(false);
+      setConfigAberta(false);
+      navegacao.selecionar("viagens");
       qc.setQueryData(["acesso"], result);
       if (result.configurado) setConfigured(true);
     } catch (err) {
@@ -50,35 +72,48 @@ function Layout() {
     <div className={role ? "console-shell min-h-screen" : "min-h-screen"}>
       <header className="console-header sticky top-0 z-30 border-b border-border bg-card text-foreground">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
-          <Link to="/viagens" className="flex min-w-0 items-center gap-2 rounded-md font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
+          <Link to="/viagens" onClick={() => navegacao.selecionar("viagens")} className="flex min-w-0 items-center gap-2 rounded-md font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
             <img src={logoZaz} alt="" width={40} height={40} className="size-10 shrink-0 rounded-lg bg-white object-contain p-0.5" />
             <span className="truncate">Controle de Viagens <span className="text-primary">ZAZ</span></span>
           </Link>
-          {role && (
-            <nav aria-label="Menu do sistema" className="console-navigation flex flex-wrap items-center gap-1 sm:ml-auto">
-              <Link to="/viagens" activeOptions={{ exact: true }} activeProps={{ className: "bg-primary/10" }}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <RouteIcon className="size-4" aria-hidden="true" /> Viagens
-              </Link>
-              {role === "admin" && <>
-                <Link to="/usuarios" activeProps={{ className: "bg-primary/10" }}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <UsersRound className="size-4" aria-hidden="true" /> Usuários
-                </Link>
-                <Link to="/backup" activeProps={{ className: "bg-primary/10" }}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <DatabaseBackup className="size-4" aria-hidden="true" /> Backup
-                </Link>
-              </>}
-              <Button type="button" variant="ghost" size="icon" aria-label={nomeTema} title={nomeTema}
-                className="rounded-lg text-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring" onClick={alternarTema}>
-                {escuro ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-                <span className="hidden lg:inline">{escuro ? "Modo claro" : "Modo escuro"}</span>
-              </Button>
-              <Button type="button" variant="ghost" className="rounded-lg text-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring"
-                disabled={pending} onClick={() => changeSession(() => acesso("DELETE"))}><LogOut aria-hidden="true" /> Sair</Button>
-            </nav>
-          )}
+          {visualizar && <div className="ml-auto">
+            <Popover open={avisosAbertos} onOpenChange={setAvisosAbertos}>
+              <PopoverTrigger asChild><Button variant="outline" size="icon" className="relative rounded-xl" aria-label={`Notificações: ${pendentes} pendentes`}>
+                <Bell aria-hidden="true" />
+                {pendentes > 0 && <span className="absolute -right-2 -top-2 min-w-5 rounded-full bg-destructive px-1 text-[10px] font-semibold text-white">{pendentes > 99 ? "99+" : pendentes}</span>}
+              </Button></PopoverTrigger>
+              <PopoverContent align="end" className="notification-popover max-h-[75dvh] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto p-0" aria-label="Notificações da operação">
+                {viagens.isPending ? <p role="status" className="p-5">Carregando notificações…</p> : viagens.isError ? <div role="alert" className="space-y-3 p-5"><p>Não foi possível carregar os avisos.</p><Button onClick={() => viagens.refetch()}>Tentar novamente</Button></div> : <CentralNotificacoes viagens={viagens.data ?? []} agora={agora} onOpen={id => {
+                  setAvisosAbertos(false);
+                  void navigate({ to: "/viagens/$id", params: { id } });
+                }} />}
+              </PopoverContent>
+            </Popover>
+          </div>}
+          {role && <nav aria-label="Menu do sistema" className="console-navigation flex flex-wrap items-center gap-1">
+            <MenuOperacao modulo={pathname === "/viagens" || pathname === "/viagens/" ? navegacao.modulo : null} selecionar={modulo => {
+              navegacao.selecionar(modulo);
+              void navigate({ to: "/viagens" });
+            }} />
+            <div className="console-settings">
+              <Popover open={configAberta} onOpenChange={setConfigAberta}>
+                <PopoverTrigger asChild><Button variant="ghost" className="w-full justify-start gap-2" aria-label="Abrir configurações"><Settings className="size-4" aria-hidden="true" />Configurações</Button></PopoverTrigger>
+                <PopoverContent align="start" className="w-64 space-y-1" aria-label="Configurações do sistema">
+                  <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Configurações</p>
+                  {role === "admin" && <>
+                    <Button asChild variant="ghost" className="w-full justify-start"><Link to="/usuarios" onClick={() => setConfigAberta(false)}><UsersRound aria-hidden="true" />Usuários</Link></Button>
+                    <Button asChild variant="ghost" className="w-full justify-start"><Link to="/backup" onClick={() => setConfigAberta(false)}><DatabaseBackup aria-hidden="true" />Backup</Link></Button>
+                  </>}
+                  <Button variant="ghost" className="w-full justify-start" aria-label={nomeTema} onClick={alternarTema}>
+                    {escuro ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}{escuro ? "Modo claro" : "Modo escuro"}
+                  </Button>
+                  <div className="my-2 border-t" />
+                  <Button variant="ghost" className="w-full justify-start" disabled={pending} onClick={() => changeSession(() => acesso("DELETE"))}><LogOut aria-hidden="true" />Sair</Button>
+                </PopoverContent>
+              </Popover>
+            </div>
+          </nav>}
+
         </div>
       </header>
       <main className="console-main mx-auto max-w-6xl px-4 py-5 sm:py-7">

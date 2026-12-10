@@ -107,6 +107,7 @@ it("filtra pendências e seleciona uma base pela torre de controle", async () =>
   const a = criarViagem("501");
   const b = { ...criarViagem("502"), base: "ZAZ TRANSPORTES E - BELEM", mdf: "900", status_ciot: "Emitido" as Viagem["status_ciot"] };
   const client = abrirLista([a,b]);
+  fireEvent.click(screen.getByRole("button", { name: "Torre de controle" }));
   const torre = await screen.findByRole("region", {name:"Torre de controle"});
   expect(within(torre).getByRole("region", {name:"Central de pendências"})).toBeVisible();
   fireEvent.change(within(torre).getByRole("combobox", {name:"Tipo de pendência"}), {target:{value:"MDF não informado"}});
