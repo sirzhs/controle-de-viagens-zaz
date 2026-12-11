@@ -160,7 +160,7 @@ function Lista() {
     <section aria-label="Filtros e exportação" className="space-y-3 rounded-xl border bg-card p-4">
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <label className="relative md:col-span-2"><span className="sr-only">Buscar</span><Search className="absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden="true" />
-          <Input placeholder="MC, MDF, motorista ou placa" className="h-10 pl-9" value={f.q} onChange={(event) => set("q", event.target.value)} />
+          <Input placeholder="MC, MDF, AWB, motorista ou placa" className="h-10 pl-9" value={f.q} onChange={(event) => set("q", event.target.value)} />
         </label>
         <select aria-label="Base" className={sel} value={f.base} onChange={(event) => set("base", event.target.value)}><option value="">Todas as bases</option>{bases.map((base) => <option key={base}>{base}</option>)}</select>
         <select aria-label="Modal" className={sel} value={f.modal} onChange={(event) => set("modal", event.target.value)}><option value="">Todos os modais</option>{MODAIS.map((modal) => <option key={modal}>{modal}</option>)}</select>

@@ -28,6 +28,7 @@ export const CAMPOS_AUDITORIA: Record<string, string> = {
   tipo_mc: "Tipo MC",
   mc: "MC",
   mdf: "MDF",
+  awb: "AWB / código de rastreio aéreo",
   placa_cavalo: "Placa do cavalo",
   placa_carreta: "Placa da carreta",
   motorista_nome: "Motorista",

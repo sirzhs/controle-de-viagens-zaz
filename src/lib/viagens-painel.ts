@@ -40,7 +40,7 @@ const normalizarBusca = (valor: string) => valor.normalize("NFD")
 export function filtrarViagens(viagens: Viagem[], filtros: FiltrosViagens, agora: Date): Viagem[] {
   const busca = normalizarBusca(filtros.q);
   return viagens.filter((viagem) => {
-    if (busca && ![viagem.mc, viagem.mdf, viagem.motorista_nome, viagem.placa_cavalo, viagem.placa_carreta]
+    if (busca && ![viagem.mc, viagem.mdf, viagem.awb, viagem.motorista_nome, viagem.placa_cavalo, viagem.placa_carreta]
       .some((valor) => valor && normalizarBusca(valor).includes(busca))) return false;
     if (filtros.de && viagem.data < filtros.de) return false;
     if (filtros.ate && viagem.data > filtros.ate) return false;

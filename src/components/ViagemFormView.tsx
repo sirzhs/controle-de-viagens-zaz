@@ -1,3 +1,4 @@
+import { RastreioAereo } from "@/components/RastreioAereo";
 import { AtalhoQualP } from "@/components/FerramentasOperacao";
 import { ParticipantesViagem } from "@/components/ParticipantesViagem";
 import { guardarParticipantes } from "@/lib/cadastros-base-client";
@@ -115,7 +116,7 @@ export function ViagemFormView({
             campo,
           )
         ? 1
-        : ["mdf", "contrato", "ciot", "status_ciot", "documentos"].includes(campo)
+        : ["awb", "mdf", "contrato", "ciot", "status_ciot", "documentos"].includes(campo)
           ? 2
           : 3;
   const admin = usePapel() === "admin";
@@ -459,6 +460,13 @@ export function ViagemFormView({
         <div hidden={passo !== 2}>
           {" "}
           <Section title="Documentação">
+            <div className="space-y-3 sm:col-span-2">
+              <Field id="awb" label="AWB / código de rastreio aéreo" error={errors.awb}>
+                {txt("awb", { placeholder: "Prefixo e número do documento", className: "font-mono", maxLength: 50 })}
+                <p className="mt-1 text-xs text-muted-foreground">Opcional. Copie como consta no documento, preservando os zeros à esquerda.</p>
+              </Field>
+              {(v.modal === "Aéreo" || !!v.awb) && <RastreioAereo compacto awb={v.awb} />}
+            </div>
             <Field id="mdf" label="MDF" error={errors.mdf}>
               {txt("mdf", { placeholder: "Ex.: 12345/54321", className: "font-mono" })}
               {temDoisDocumentos(v.mdf) && (

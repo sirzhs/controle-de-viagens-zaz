@@ -1,3 +1,4 @@
+import { RastreioAereo } from "@/components/RastreioAereo";
 import { ArrowUpRight, Compass, Fuel, MapPinned, Route, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -116,6 +117,7 @@ export function FerramentasOperacao() {
           </aside>
         </div>
       </article>
+      <RastreioAereo />
       <p className="px-1 text-xs text-muted-foreground">
         Outras ferramentas serão adicionadas nas próximas etapas, conforme as necessidades da
         operação.

@@ -1,3 +1,4 @@
+import { RastreioAereo } from "@/components/RastreioAereo";
 import { OcorrenciasViagem } from "@/components/OcorrenciasViagem";
 import { HistoricoAlteracoes } from "@/components/HistoricoAlteracoes";
 import { OperacaoViagem } from "@/components/OperacaoViagem";
@@ -150,7 +151,8 @@ function DetalheViagem() {
           </AlertDialog>
         )}
       </div>
-      <div className="mb-5 space-y-4"><OcorrenciasViagem viagem={q.data} /><HistoricoAlteracoes viagem={q.data} /><OperacaoViagem viagem={q.data} /><EtapasViagem viagem={q.data} /></div>
+      <div className="mb-5 space-y-4">{(q.data.modal === "Aéreo" || !!q.data.awb) && <RastreioAereo compacto awb={q.data.awb} />}
+      <OcorrenciasViagem viagem={q.data} /><HistoricoAlteracoes viagem={q.data} /><OperacaoViagem viagem={q.data} /><EtapasViagem viagem={q.data} /></div>
       <AcompanhamentoViagem key={q.data.updated_at} viagem={q.data} onSaved={voltarInicio} />
 
     </div>

@@ -55,6 +55,7 @@ export function viagemToForm(r: Viagem): ViagemForm {
     tipo_mc: r.tipo_mc as ViagemForm["tipo_mc"],
     mc: r.mc,
     mdf: r.mdf ?? "",
+    awb: r.awb ?? "",
     placa_cavalo: r.placa_cavalo ?? "",
     placa_carreta: r.placa_carreta ?? "",
     motorista_nome: r.motorista_nome ?? "",
